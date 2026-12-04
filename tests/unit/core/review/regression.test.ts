@@ -33,6 +33,22 @@ function differences(a: unknown, b: unknown, path = "$"): string[] {
   return a === b ? [] : [`${path}: ${JSON.stringify(b)} → ${JSON.stringify(a)}`];
 }
 
+describe("documented regression case: 02-blitz 36...Qf3 (methodology 1.1.0, owner decision 2026-12-04)", () => {
+  // The first test here builds the opening index (slow under coverage and in the full run).
+  it("the engine's own top move, with the position still decided, is Best; so is White's reply", { timeout: 60_000 }, async () => {
+    const game = await gameFromPgn(readFixture("pgn", "chesscom", "02-blitz.pgn"));
+    const raw = JSON.parse(readFileSync(join(FIXTURES, "raw", "02-blitz.standard.json"), "utf8")) as RawAnalysis;
+    const review = deriveReview({ game, raw, index: realOpeningIndex().index, config: METHODOLOGY_V1 });
+    const qf3 = review.moves[71]!;
+    expect(qf3.san).toBe("Qf3");
+    // Stored: mate for Black before (−M10), −13.25 after at depth 15. Under 1.0.0 this was an Inaccuracy.
+    expect(qf3).toMatchObject({ label: "best", severity: "best", labelReasons: ["mate:lost", "mate:decided", "band:best", "engine:best"] });
+    const qd2 = review.moves[72]!;
+    expect(qd2.san).toBe("Qd2");
+    expect(qd2).toMatchObject({ label: "best", labelReasons: ["mate:allowed", "mate:decided", "band:best"] });
+  });
+});
+
 describe("regression snapshots (10 games, Standard preset)", () => {
   it.each(GAMES)("%s", async (name) => {
     const game = await gameFromPgn(readFixture("pgn", "chesscom", `${name}.pgn`));

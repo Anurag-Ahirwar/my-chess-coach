@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:508befbf0bed7f0a4d34e1e3a607ca61",
  "rawAnalysisId": "pgn:508befbf0bed7f0a4d34e1e3a607ca61|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.0.0",
- "configHash": "91b605b2aa99fa98",
+ "methodologyVersion": "1.1.0",
+ "configHash": "e7762985fa452917",
  "accuracyMode": "default",
  "moves": [
   {
@@ -5776,9 +5776,9 @@
    ],
    "labelReasons": [
     "mate:lost",
+    "mate:decided",
     "band:best",
-    "engine:best",
-    "mate:minimum:inaccuracy"
+    "engine:best"
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
@@ -5806,8 +5806,8 @@
     "san": "Rg4",
     "winAfter": 97.49127326137823
    },
-   "severity": "inaccuracy",
-   "label": "inaccuracy",
+   "severity": "best",
+   "label": "best",
    "accuracy": 100,
    "volatilityWeight": 4.857740227752227,
    "clockSeconds": 79.4
@@ -5851,8 +5851,8 @@
    ],
    "labelReasons": [
     "mate:allowed",
-    "band:best",
-    "mate:minimum:inaccuracy"
+    "mate:decided",
+    "band:best"
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
@@ -5880,8 +5880,8 @@
     "san": "Qe1",
     "winAfter": 2.455256365856777
    },
-   "severity": "inaccuracy",
-   "label": "inaccuracy",
+   "severity": "best",
+   "label": "best",
    "accuracy": 100,
    "volatilityWeight": 3.757407219202639,
    "clockSeconds": 6.7
@@ -6146,12 +6146,12 @@
   "labelCounts": {
    "brilliant": 0,
    "great": 0,
-   "best": 13,
+   "best": 14,
    "excellent": 3,
    "good": 8,
    "book": 5,
    "forced": 0,
-   "inaccuracy": 4,
+   "inaccuracy": 3,
    "mistake": 3,
    "miss": 0,
    "blunder": 2
@@ -6174,12 +6174,12 @@
   "labelCounts": {
    "brilliant": 0,
    "great": 2,
-   "best": 14,
+   "best": 15,
    "excellent": 6,
    "good": 5,
    "book": 5,
    "forced": 0,
-   "inaccuracy": 2,
+   "inaccuracy": 1,
    "mistake": 1,
    "miss": 1,
    "blunder": 2

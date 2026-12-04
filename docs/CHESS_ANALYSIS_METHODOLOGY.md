@@ -20,7 +20,7 @@ This methodology has three kinds of rules, and the app's "About this analysis" p
 | Move accuracy formula, including the +1 uncertainty bonus and clamping | **Lichess-compatible** | §6.1 |
 | Game accuracy: volatility weights, sliding windows, weighted mean, harmonic mean, missing-eval handling | **Lichess-compatible** in `lichessCompat` mode. The default mode differs in exactly one rule: Forced moves are excluded (§6.3). | §6.2–6.4 |
 | ACPL | **Same definition as Lichess's ACPL**, verified in our tests against Lichess's reported ACPL (±1 on the 50 cross-check games). This is an internal validation, **not** part of the user-facing compatibility statement (decision B3, Phase 3). | §6.6 |
-| Move labels and their thresholds (bands, Miss, Great, Brilliant, Book, Forced) | **Our own.** The mate rules borrow Lichess's boundaries, but the labels are our design. | §5 |
+| Move labels and their thresholds (bands, Miss, Great, Brilliant, Book, Forced) | **Our own.** The mate rules borrow Lichess's boundaries, except in decided positions (since 1.1.0, §5.4), and the labels are our design. | §5 |
 | Phase boundaries, and so phase accuracy | **Our own.** The divider differs from Lichess's, so phase accuracies are *not* comparable with Lichess's. | §7 |
 | Anything from Chess.com | **No relationship.** Chess.com's accuracy and classification are proprietary. We neither reproduce nor approximate them, and no formula is ever tuned to resemble Chess.com's numbers. | §6.7 |
 
@@ -205,16 +205,16 @@ What the bands mean in practice (equal position, mover POV):
 
 The curve deliberately goes easy on errors in positions that are already decided, and hard on errors that change the result.
 
-### 5.4 Mate rules (boundaries taken from Lichess's advice logic)
+### 5.4 Mate rules (boundaries taken from Lichess's advice logic, except decided positions)
 
-`Win%` saturates at mate (§4.2), so mate-related transitions get explicit rules. These rules set a **minimum** severity, which is combined with §5.3 by taking the worse of the two. The conditions and boundaries match lila's `Advice.scala`. The labels they feed into are ours.
+`Win%` saturates at mate (§4.2), so mate-related transitions get explicit rules. These rules set a **minimum** severity, which is combined with §5.3 by taking the worse of the two. The conditions and boundaries match lila's `Advice.scala`, except in a **decided position** (below, since 1.1.0), where lila gives an Inaccuracy and we set no minimum. The labels they feed into are ours.
 
 The three rules are mutually exclusive:
 
 | Rule | Condition (mover POV) | Minimum severity |
 |---|---|---|
-| **Mate allowed** | *P* is a `cp` score (no forced mate for either side), **and** *P′* is a forced mate against the mover | Inaccuracy if cp at *P* ≤ −1000 (already lost); Mistake if −1000 < cp < −700; Blunder if cp ≥ −700 |
-| **Mate lost** | *P* is a forced mate **for** the mover, **and** *P′* is not (a `cp` score or a mate against) | Inaccuracy if *P′* is cp ≥ +1000; Mistake if +700 < cp < +1000; Blunder if cp ≤ +700 **or** *P′* is a mate against the mover |
+| **Mate allowed** | *P* is a `cp` score (no forced mate for either side), **and** *P′* is a forced mate against the mover | **None** if cp at *P* ≤ −1000 (already lost: decided, 1.1.0); Mistake if −1000 < cp < −700; Blunder if cp ≥ −700 |
+| **Mate lost** | *P* is a forced mate **for** the mover, **and** *P′* is not (a `cp` score or a mate against) | **None** if *P′* is cp ≥ +1000 (still winning: decided, 1.1.0); Mistake if +700 < cp < +1000; Blunder if cp ≤ +700 **or** *P′* is a mate against the mover |
 | **Mate delayed** | Mate for the mover at both *P* and *P′*, with a longer distance at *P′* | No minimum. Win% loss is 0, so the band gives Best or Excellent. |
 
 A move that **delivers** checkmate makes *P′* `terminal` (a win for the mover), so none of these rules apply, and the band gives Best.
@@ -223,13 +223,15 @@ A **terminal draw** at *P′* (e.g. stalemating the opponent while having a forc
 
 `cp` in this table is the mover-POV centipawn score of `lines[0]`, not clamped.
 
+**Decided positions (1.1.0, owner decision 2026-12-04).** When the `cp` side of the rule is at or beyond ±1000 (`mate.decidedAtCp`), the position is decided whatever the mate status: the mover was already lost before allowing the mate, or is still winning after losing it. The rule is still recorded (reason `mate:allowed` or `mate:lost`, plus `mate:decided`) but sets **no minimum**, so the band decides (usually Best, because Win% is saturated on both sides), and a decided Mate lost does not count for Miss (§5.5). Why: in these positions the two fixed-node searches often disagree about the mate, not about the move. On the 20 Stage 3 validation games, 34 moves triggered a mate rule at Standard. Searching both positions again at 2,500,000 nodes contradicted 9 of them, and 8 of those 9 were in decided positions. Example: 02-blitz 36...Qf3, the engine's own top move, was −M10 before and −13.25 at depth 15 after; at 2,500,000 nodes the position after it is −M9. The cost: a quicker mate that was missed in a decided position, such as playing on instead of a mate in one, is no longer graded down for that alone. The Mistake and Blunder rows are unchanged.
+
 ### 5.5 Miss
 
 A **Miss** means the opponent's previous move gave the mover a clear opportunity, and the mover did not take it.
 
 All of the following must hold:
 1. The opponent's previous move was labelled Mistake or Blunder, **or** `Wb − Wprev ≥ 10` (the opportunity was handed over).
-2. The mover's own move has severity **Mistake or Blunder** (`L ≥ 10`), or it triggered **Mate lost**.
+2. The mover's own move has severity **Mistake or Blunder** (`L ≥ 10`), or it triggered **Mate lost** outside a decided position (§5.4, 1.1.0).
 3. `Wb ≥ 60`, so there really was something to take.
 
 The label becomes **Miss**, and the underlying severity is kept in the data for statistics and accuracy.
@@ -317,10 +319,10 @@ export const LICHESS_ACCURACY_V1 = {
 } as const;
 
 export const METHODOLOGY_V1 = {
-  version: "1.0.0",
+  version: "1.1.0",
   accuracyMode: "default",                // "default" | "lichessCompat"; the app always uses "default"
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
-  mate: { inaccuracyAtCp: 1000, mistakeBeyondCp: 700 },   // mirrored per rule, see §5.4
+  mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },      // mirrored per rule, see §5.4
   miss: { opportunityGain: 10, minWinBefore: 60, minSeverity: "mistake" },
   great: { minGap: 10, minWb: 5, maxWb: 95, enabled: true },        // experimental flag
   brilliant: { minSacrifice: 2, minPersistPlies: 4, minWa: 50, maxWb: 90, bestWithin: 1.0, enabled: true }, // experimental flag
@@ -511,3 +513,8 @@ All constants are in the config and tested on fixture games with known phase bou
   - §7: exact phase rules (M12).
   - Turning point (AI_COACH_DESIGN §10): exact definition (M13).
   - Documentation fix found by the tests (no formula or constant changed): in the §5.3 example table, the move accuracy for +8.00 → +5.00 is 68 (68.47), not 69.
+- 1.1.0 (2026-12-04, Phase 3 Stage 3, owner decision after the real-game validation). Minor: a label rule change.
+  - §5.4: in a decided position (cp at *P* ≤ −1000 for Mate allowed; cp at *P′* ≥ +1000 for Mate lost) the mate rules set no minimum (was: Inaccuracy). The config key `mate.inaccuracyAtCp` is renamed `mate.decidedAtCp`; its value stays 1000. New reason `mate:decided`.
+  - §5.5: a decided Mate lost no longer counts for Miss.
+  - Accuracy, ACPL, phase accuracy and every Lichess comparison are unchanged (labels never feed them). Regression snapshots: only 02-blitz labels change, 36...Qf3 and 37. Qd2 from Inaccuracy to Best; the other nine change only `methodologyVersion` and `configHash`.
+  - Not changed (owner decisions, same date): the blunder threshold stays at 20 Win% (U2); Great and Brilliant stay hidden by default.

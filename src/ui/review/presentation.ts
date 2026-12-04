@@ -70,6 +70,7 @@ const SEVERITY_NAMES: Record<string, string> = {
  */
 export function reasonTexts(move: Pick<MoveAnalysis, "labelReasons" | "winLoss">, showExperimental: boolean): string[] {
   const texts: string[] = [];
+  const decided = move.labelReasons.includes("mate:decided");
   for (const reason of move.labelReasons) {
     const [kind = "", detail, extra] = reason.split(":");
     if (!showExperimental && (kind === "great" || kind === "brilliant")) continue;
@@ -97,7 +98,16 @@ export function reasonTexts(move: Pick<MoveAnalysis, "labelReasons" | "winLoss">
         texts.push("The engine's top move.");
         break;
       case "mate":
-        if (detail === "allowed") texts.push("Allowed a forced mate.");
+        // A decided position (1.1.0): the engine's mate report changed, but the grade is not lowered.
+        // The plain "allowed"/"lost" texts would claim more than the data shows there.
+        if (decided && (detail === "allowed" || detail === "lost")) break;
+        if (detail === "decided")
+          texts.push(
+            move.labelReasons.includes("mate:lost")
+              ? "The engine no longer reports a forced mate, but the position is still won for this side (+10.00 or more), so the grade is not lowered."
+              : "The engine now reports a forced mate against this side, but the position was already lost (−10.00 or worse), so the grade is not lowered.",
+          );
+        else if (detail === "allowed") texts.push("Allowed a forced mate.");
         else if (detail === "lost") texts.push("A forced mate was available and is no longer.");
         else if (detail === "delayed") texts.push("Still mating, but more slowly.");
         else if (detail === "minimum") texts.push(`The mate rules make this at least ${SEVERITY_NAMES[extra ?? ""] ?? extra}.`);

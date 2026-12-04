@@ -32,19 +32,22 @@ export function classifyMove(input: MoveInput, config: MethodologyConfig, specia
   const reasons: string[] = [];
   const mate = mateRule(povScore(before.score, color), povScore(after.score, color), config.mate);
   if (mate) reasons.push(`mate:${mate.rule}`);
+  const decided = mate !== undefined && "decided" in mate;
+  if (decided) reasons.push("mate:decided");
 
   const playedIsBest = before.bestMove !== undefined && before.bestMove === input.uci;
   const band = bandFor(winLoss, playedIsBest, config.bands);
   reasons.push(`band:${band}`);
   if (playedIsBest) reasons.push("engine:best");
-  const severity = worse(band, mate && mate.rule !== "delayed" ? mate.minimum : undefined);
+  const severity = worse(band, mate && "minimum" in mate ? mate.minimum : undefined);
   if (severity !== band) reasons.push(`mate:minimum:${severity}`);
 
   // §5.5 Miss.
   const opportunity =
     (input.previousSeverity !== undefined && atLeast(input.previousSeverity, config.miss.minSeverity)) ||
     (input.winPrev !== undefined && wb - input.winPrev >= config.miss.opportunityGain);
-  const failedToTake = atLeast(severity, config.miss.minSeverity) || mate?.rule === "lost";
+  // A decided "Mate lost" is not a failure to take a chance (1.1.0).
+  const failedToTake = atLeast(severity, config.miss.minSeverity) || (mate?.rule === "lost" && !decided);
   if (opportunity && failedToTake && wb >= config.miss.minWinBefore) {
     reasons.push("miss");
     return { label: "miss", severity, reasons, ...wins };

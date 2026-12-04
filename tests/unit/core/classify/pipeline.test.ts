@@ -96,16 +96,17 @@ describe("mate rules (methodology §5.4)", () => {
   for (const mover of ["w", "b"] as const) {
     describe(mover === "w" ? "White moves" : "Black moves", () => {
       it.each([
-        // Mate allowed: cp at P, mate against at P′.
-        [{ cp: -1001 }, { mate: -3 }, "allowed", "inaccuracy"],
-        [{ cp: -1000 }, { mate: -3 }, "allowed", "inaccuracy"],
+        // Mate allowed: cp at P, mate against at P′. At −10.00 or worse the position was already
+        // decided: no minimum since 1.1.0 ("none"; the band decides).
+        [{ cp: -1001 }, { mate: -3 }, "allowed", "none"],
+        [{ cp: -1000 }, { mate: -3 }, "allowed", "none"],
         [{ cp: -999 }, { mate: -3 }, "allowed", "mistake"],
         [{ cp: -701 }, { mate: -1 }, "allowed", "mistake"],
         [{ cp: -700 }, { mate: -1 }, "allowed", "blunder"],
         [{ cp: 300 }, { mate: -2 }, "allowed", "blunder"],
         // Mate lost: mate for at P, not at P′.
-        [{ mate: 2 }, { cp: 1500 }, "lost", "inaccuracy"],
-        [{ mate: 2 }, { cp: 1000 }, "lost", "inaccuracy"],
+        [{ mate: 2 }, { cp: 1500 }, "lost", "none"], // still +15.00: decided, no minimum (1.1.0)
+        [{ mate: 2 }, { cp: 1000 }, "lost", "none"],
         [{ mate: 2 }, { cp: 999 }, "lost", "mistake"],
         [{ mate: 2 }, { cp: 701 }, "lost", "mistake"],
         [{ mate: 2 }, { cp: 700 }, "lost", "blunder"],
@@ -115,21 +116,42 @@ describe("mate rules (methodology §5.4)", () => {
       ] as const)("%j → %j: mate %s, at least %s", (before, after, rule, minimum) => {
         const verdict = classifyMove(move(before, after, mover), C);
         expect(verdict.reasons).toContain(`mate:${rule}`);
-        // The worse of the band and the rule's minimum.
-        expect(verdict.severity).toBe(worse(bandFor(verdict.winLoss!, false, C.bands), minimum));
+        const band = bandFor(verdict.winLoss!, false, C.bands);
+        if (minimum === "none") {
+          expect(verdict.reasons).toContain("mate:decided");
+          expect(verdict.severity).toBe(band);
+        } else {
+          expect(verdict.reasons).not.toContain("mate:decided");
+          // The worse of the band and the rule's minimum.
+          expect(verdict.severity).toBe(worse(band, minimum));
+        }
       });
     });
   }
 
   it("applies the worse of the band and the mate minimum", () => {
-    // cp −1000 → mate against: L = 0, band Best, minimum Inaccuracy → Inaccuracy.
-    const allowed = classifyMove(move({ cp: -1000 }, { mate: -3 }), C);
-    expect(allowed.severity).toBe("inaccuracy");
-    expect(allowed.reasons).toEqual(["mate:allowed", "band:best", "mate:minimum:inaccuracy"]);
-    // Mate in 2 → +10.00 cp: L = 0, minimum Inaccuracy.
-    expect(classifyMove(move({ mate: 2 }, { cp: 1000 }), C).severity).toBe("inaccuracy");
+    // cp −8.00 → mate against: L = 3.8, band Good, minimum Mistake → Mistake.
+    const allowed = classifyMove(move({ cp: -800 }, { mate: -3 }), C);
+    expect(allowed.severity).toBe("mistake");
+    expect(allowed.reasons).toEqual(["mate:allowed", "band:good", "mate:minimum:mistake"]);
     // Mate in 2 → +8.00: L = 2.5 (Good) but minimum Mistake → Mistake.
     expect(classifyMove(move({ mate: 2 }, { cp: 800 }), C).severity).toBe("mistake");
+  });
+
+  it("1.1.0: in a decided position the rule is recorded but sets no minimum (both sides, mirrored)", () => {
+    for (const mover of ["w", "b"] as const) {
+      // Already lost (−10.00) and now mated: L = 0, so Best, not Inaccuracy.
+      const allowed = classifyMove(move({ cp: -1000 }, { mate: -3 }, mover), C);
+      expect(allowed).toMatchObject({ label: "best", severity: "best", reasons: ["mate:allowed", "mate:decided", "band:best"] });
+      // Was mating, still +10.00 after: L = 0, so Best.
+      const lost = classifyMove(move({ mate: 2 }, { cp: 1000 }, mover), C);
+      expect(lost).toMatchObject({ label: "best", reasons: ["mate:lost", "mate:decided", "band:best"] });
+      // One centipawn inside the boundary the minimum applies (Mistake).
+      expect(classifyMove(move({ cp: -999 }, { mate: -3 }, mover), C).severity).toBe("mistake");
+      expect(classifyMove(move({ mate: 2 }, { cp: 999 }, mover), C).severity).toBe("mistake");
+      // The band still applies: a decided move that loses Win% keeps its band label.
+      expect(classifyMove(move({ mate: 2 }, { cp: 1000 }, mover), C).winLoss).toBeCloseTo(classifyMove(move({ cp: 2000 }, { cp: 1000 }, mover), C).winLoss!, 9);
+    }
   });
 
   it("mate delayed sets no minimum; delivering mate triggers no rule", () => {
@@ -191,9 +213,18 @@ describe("Miss (methodology §5.5, M8)", () => {
   });
 
   it("a triggered Mate lost counts even when the band is mild", () => {
-    const verdict = classifyMove(move({ mate: 3 }, { cp: 1200 }, "w", { previousSeverity: "blunder" }), C);
+    // Mate in 3 → +8.00: band Good, Mate lost minimum Mistake.
+    const verdict = classifyMove(move({ mate: 3 }, { cp: 800 }, "w", { previousSeverity: "blunder" }), C);
     expect(verdict.label).toBe("miss");
-    expect(verdict.severity).toBe("inaccuracy");
+    expect(verdict.severity).toBe("mistake");
+  });
+
+  it("1.1.0: a decided Mate lost (still +10.00 or better) is not a Miss", () => {
+    for (const mover of ["w", "b"] as const) {
+      const verdict = classifyMove(move({ mate: 3 }, { cp: 1200 }, mover, { previousSeverity: "blunder" }), C);
+      expect(verdict.label).toBe("best");
+      expect(verdict.reasons).toEqual(["mate:lost", "mate:decided", "band:best"]);
+    }
   });
 
   it.each([

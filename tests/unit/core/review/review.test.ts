@@ -32,7 +32,7 @@ describe("deriveReview", () => {
       if (m.bestMove) expect(replayUciLine(fen.fen(), [m.bestMove.uci]).illegalAt).toBeUndefined();
       expect(m.bestLineSan.length).toBeGreaterThan(0);
     }
-    expect(review.methodologyVersion).toBe("1.0.0");
+    expect(review.methodologyVersion).toBe(METHODOLOGY_V1.version);
     expect(review.configHash).toBe(configHash(C));
     expect(review.white.accuracy).toBeDefined();
     expect(review.keyMoments).toEqual([]);

@@ -53,6 +53,13 @@ describe("label presentation (display only)", () => {
       "The engine's top move.",
       "The mate rules make this at least Inaccuracy.",
     ]);
+    // 1.1.0: a decided position says what changed, without claiming the mate was really lost.
+    expect(reasonTexts({ labelReasons: ["mate:lost", "mate:decided", "band:best", "engine:best"], winLoss: 0 }, false)).toEqual([
+      "The engine no longer reports a forced mate, but the position is still won for this side (+10.00 or more), so the grade is not lowered.",
+      "Winning chances lost: 0.0% (Best range).",
+      "The engine's top move.",
+    ]);
+    expect(reasonTexts({ labelReasons: ["mate:allowed", "mate:decided", "band:best"], winLoss: 0 }, false)[0]).toMatch(/^The engine now reports a forced mate against this side, but the position was already lost/);
     const great = { labelReasons: ["band:best", "great", "great:gap:17.0"], winLoss: 0.2 };
     expect(reasonTexts(great, false)).toEqual(["Winning chances lost: 0.2% (Best range)."]);
     expect(reasonTexts(great, true)).toContain("The second-best move keeps 17.0% less winning chance.");

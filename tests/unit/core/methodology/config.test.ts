@@ -5,8 +5,8 @@ import { LICHESS_ACCURACY_V1, METHODOLOGY_V1, configHash, withConfig } from "@/c
 const doc = readFileSync(new URL("../../../../docs/CHESS_ANALYSIS_METHODOLOGY.md", import.meta.url), "utf8");
 
 describe("methodology config (testing §6.4: the document matches the code)", () => {
-  it("is version 1.0.0, frozen, and its version is in the changelog", () => {
-    expect(METHODOLOGY_V1.version).toBe("1.0.0");
+  it("is version 1.1.0, frozen, and its version is in the changelog", () => {
+    expect(METHODOLOGY_V1.version).toBe("1.1.0");
     expect(Object.isFrozen(METHODOLOGY_V1)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1.bands)).toBe(true);
     expect(Object.isFrozen(LICHESS_ACCURACY_V1)).toBe(true);
@@ -25,7 +25,7 @@ describe("methodology config (testing §6.4: the document matches the code)", ()
     const m = METHODOLOGY_V1;
     const b = m.bands;
     expect(doc).toContain(`bands: { bestTolerance: ${b.bestTolerance}, excellent: ${b.excellent}, good: ${b.good}, inaccuracy: ${b.inaccuracy}, mistake: ${b.mistake} }`);
-    expect(doc).toContain(`mate: { inaccuracyAtCp: ${m.mate.inaccuracyAtCp}, mistakeBeyondCp: ${m.mate.mistakeBeyondCp} }`);
+    expect(doc).toContain(`mate: { decidedAtCp: ${m.mate.decidedAtCp}, mistakeBeyondCp: ${m.mate.mistakeBeyondCp} }`);
     expect(doc).toContain(`miss: { opportunityGain: ${m.miss.opportunityGain}, minWinBefore: ${m.miss.minWinBefore}, minSeverity: "${m.miss.minSeverity}" }`);
     expect(doc).toContain(`great: { minGap: ${m.great.minGap}, minWb: ${m.great.minWb}, maxWb: ${m.great.maxWb}, enabled: ${m.great.enabled} }`);
     const br = m.brilliant;

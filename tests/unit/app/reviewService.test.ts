@@ -69,17 +69,17 @@ describe.each([
     const r = make();
     const { game, raw } = await loadFixture();
     const review = deriveReview({ game, raw, index: EMPTY_OPENING_INDEX, config: METHODOLOGY_V1 });
-    const record: ReviewRecord = { rawAnalysisId: raw.id, methodologyVersion: "1.0.0", gameId: game.id, configHash: review.configHash, derivedAt: 5, schemaVersion: 1, review };
+    const record: ReviewRecord = { rawAnalysisId: raw.id, methodologyVersion: METHODOLOGY_V1.version, gameId: game.id, configHash: review.configHash, derivedAt: 5, schemaVersion: 1, review };
     await r.reviews.put(record);
-    expect(await r.reviews.get(raw.id, "1.0.0")).toEqual(record);
+    expect(await r.reviews.get(raw.id, METHODOLOGY_V1.version)).toEqual(record);
     expect(await r.reviews.get(raw.id, "1.0.1")).toBeUndefined();
     expect(await r.reviews.listForGame(game.id)).toHaveLength(1);
     // A record whose keys don't match its review is refused.
     await expect(r.reviews.put({ ...record, methodologyVersion: "9.9.9" })).rejects.toMatchObject({ kind: "invalid_record" });
     // Returned copies can't change what is stored.
-    const copy = (await r.reviews.get(raw.id, "1.0.0"))!;
+    const copy = (await r.reviews.get(raw.id, METHODOLOGY_V1.version))!;
     copy.review.moves.length = 0;
-    expect((await r.reviews.get(raw.id, "1.0.0"))!.review.moves.length).toBe(20);
+    expect((await r.reviews.get(raw.id, METHODOLOGY_V1.version))!.review.moves.length).toBe(20);
   });
 });
 
@@ -95,7 +95,7 @@ describe("loadReview: the review cache (decisions Q1, B6)", () => {
     expect(second).toMatchObject({ source: "cache", cached: true });
     expect(second.review).toEqual(first.review);
     expect(calls).toHaveLength(1);
-    expect((await r.reviews.get(raw.id, "1.0.0"))!.derivedAt).toBe(7);
+    expect((await r.reviews.get(raw.id, METHODOLOGY_V1.version))!.derivedAt).toBe(7);
   });
 
   it("derives again under a different methodology version (another key), keeping the old record", async () => {
@@ -106,7 +106,7 @@ describe("loadReview: the review cache (decisions Q1, B6)", () => {
     const { deriver, calls } = countingDeriver();
     expect(await loadReview(game, raw, { reviews: () => Promise.resolve(r.reviews), deriver })).toMatchObject({ source: "derived" });
     expect(calls).toHaveLength(1);
-    expect((await r.reviews.listForGame(game.id)).map((x) => x.methodologyVersion).sort()).toEqual(["0.9.0", "1.0.0"]);
+    expect((await r.reviews.listForGame(game.id)).map((x) => x.methodologyVersion).sort()).toEqual(["0.9.0", METHODOLOGY_V1.version]);
   });
 
   it("derives again and replaces the record when the config hash differs (e.g. a flag changed)", async () => {
@@ -114,11 +114,11 @@ describe("loadReview: the review cache (decisions Q1, B6)", () => {
     const { game, raw } = await loadFixture();
     const flagsOff = withConfig(METHODOLOGY_V1, { great: { enabled: false } });
     await loadReview(game, raw, { reviews: () => Promise.resolve(r.reviews), deriver: countingDeriver(flagsOff).deriver, config: flagsOff });
-    expect((await r.reviews.get(raw.id, "1.0.0"))!.configHash).toBe(configHash(flagsOff));
+    expect((await r.reviews.get(raw.id, METHODOLOGY_V1.version))!.configHash).toBe(configHash(flagsOff));
     const { deriver, calls } = countingDeriver();
     expect(await loadReview(game, raw, { reviews: () => Promise.resolve(r.reviews), deriver })).toMatchObject({ source: "derived", cached: true });
     expect(calls).toHaveLength(1);
-    expect((await r.reviews.get(raw.id, "1.0.0"))!.configHash).toBe(configHash(METHODOLOGY_V1));
+    expect((await r.reviews.get(raw.id, METHODOLOGY_V1.version))!.configHash).toBe(configHash(METHODOLOGY_V1));
     expect(await r.reviews.listForGame(game.id)).toHaveLength(1);
   });
 
@@ -140,12 +140,12 @@ describe("loadReview: the review cache (decisions Q1, B6)", () => {
     const r = repos(db);
     const { game, raw } = await loadFixture();
     problems.length = 0;
-    await db.reviews.put({ rawAnalysisId: raw.id, methodologyVersion: "1.0.0", gameId: game.id, configHash: "nonsense", review: {} } as unknown as ReviewRecord);
+    await db.reviews.put({ rawAnalysisId: raw.id, methodologyVersion: METHODOLOGY_V1.version, gameId: game.id, configHash: "nonsense", review: {} } as unknown as ReviewRecord);
     const { deriver, calls } = countingDeriver();
     expect(await loadReview(game, raw, { reviews: () => Promise.resolve(r.reviews), deriver })).toMatchObject({ source: "derived", cached: true });
     expect(calls).toHaveLength(1);
     expect(problems.some((p) => p.startsWith("invalid_record: reviews/"))).toBe(true);
-    expect((await r.reviews.get(raw.id, "1.0.0"))!.configHash).toBe(configHash(METHODOLOGY_V1));
+    expect((await r.reviews.get(raw.id, METHODOLOGY_V1.version))!.configHash).toBe(configHash(METHODOLOGY_V1));
   });
 
   it("still returns a review when storage fails, and reports the problem", async () => {

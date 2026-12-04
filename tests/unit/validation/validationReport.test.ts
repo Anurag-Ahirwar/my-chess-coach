@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { RawAnalysis } from "@/core/engine/analysis";
-import { METHODOLOGY_V1 } from "@/core/methodology/v1";
+import { METHODOLOGY_V1, withConfig } from "@/core/methodology/v1";
 import { EMPTY_OPENING_INDEX } from "@/core/openings";
 import { deriveReview } from "@/core/review";
 import { readFixture } from "../../helpers/fixtures";
@@ -33,15 +33,18 @@ describe("on the 10 regression games", () => {
     results.push(v);
   });
 
-  it("flags 02-blitz 36...Qf3: the engine's top move, graded down by Mate lost", async () => {
+  it("flags a downgraded engine top move with the searches behind it (02-blitz 36...Qf3 without the decided-position rule)", async () => {
     const { game, raw } = await regression("02-blitz");
-    const v = validateGame({ name: "02-blitz", game, raw, index: realOpeningIndex().index, config: METHODOLOGY_V1 });
+    const v = validateGame({ name: "02-blitz", game, raw, index: realOpeningIndex().index, config: withConfig(METHODOLOGY_V1, { mate: { decidedAtCp: Infinity } }) });
     const qf3 = v.flags.find((f) => f.move === "36...Qf3");
-    expect(qf3).toMatchObject({ cause: "mate:lost", label: "inaccuracy" });
+    expect(qf3).toMatchObject({ cause: "mate:lost" });
     expect(qf3!.kinds).toEqual(expect.arrayContaining(["best-downgraded", "mate-rule"]));
     expect(qf3!.before?.score).toMatch(/^mate -/); // Black was mating (White POV: negative)
     expect(qf3!.after?.score).toMatch(/^-/);
     expect(qf3!.before?.nodes).toBeGreaterThan(0);
+    // Under 1.1.0 it is not flagged at all: the position stays decided.
+    const now = validateGame({ name: "02-blitz", game, raw, index: realOpeningIndex().index, config: METHODOLOGY_V1 });
+    expect(now.flags.find((f) => f.move === "36...Qf3")).toBeUndefined();
   });
 
   it("renders a report with every section", () => {

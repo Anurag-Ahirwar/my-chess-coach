@@ -237,7 +237,8 @@ function flagsOf(review: GameReview, raw: RawAnalysis, fens: readonly string[]):
   review.moves.forEach((m, i) => {
     const kinds: FlagKind[] = [];
     if (m.label === "blunder" || m.label === "mistake" || m.label === "miss") kinds.push(m.label);
-    if (m.labelReasons.some((r) => r === "mate:lost" || r === "mate:allowed" || r === "mate:delayed")) kinds.push("mate-rule");
+    // A decided position (1.1.0) sets no minimum, so it is not flagged.
+    if (!m.labelReasons.includes("mate:decided") && m.labelReasons.some((r) => r === "mate:lost" || r === "mate:allowed" || r === "mate:delayed")) kinds.push("mate-rule");
     const downgraded = m.labelReasons.includes("engine:best") && m.severity !== undefined && !AT_LEAST_EXCELLENT.has(m.severity);
     if (downgraded) kinds.push("best-downgraded");
     if (m.label && SPECIAL.includes(m.label)) kinds.push(m.label as "great" | "brilliant");

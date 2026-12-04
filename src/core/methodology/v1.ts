@@ -27,7 +27,8 @@ export interface MethodologyConfig {
   readonly version: string;
   readonly accuracyMode: AccuracyMode;
   readonly bands: { readonly bestTolerance: number; readonly excellent: number; readonly good: number; readonly inaccuracy: number; readonly mistake: number };
-  readonly mate: { readonly inaccuracyAtCp: number; readonly mistakeBeyondCp: number };
+  /** §5.4: beyond ±decidedAtCp the position is decided and the mate rules set no minimum (1.1.0). */
+  readonly mate: { readonly decidedAtCp: number; readonly mistakeBeyondCp: number };
   readonly miss: { readonly opportunityGain: number; readonly minWinBefore: number; readonly minSeverity: "mistake" };
   readonly great: { readonly minGap: number; readonly minWb: number; readonly maxWb: number; readonly enabled: boolean };
   readonly brilliant: {
@@ -58,10 +59,10 @@ function deepFreeze<T>(value: T): T {
 }
 
 export const METHODOLOGY_V1: MethodologyConfig = deepFreeze({
-  version: "1.0.0",
+  version: "1.1.0",
   accuracyMode: "default",
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
-  mate: { inaccuracyAtCp: 1000, mistakeBeyondCp: 700 },
+  mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },
   miss: { opportunityGain: 10, minWinBefore: 60, minSeverity: "mistake" },
   great: { minGap: 10, minWb: 5, maxWb: 95, enabled: true },
   brilliant: { minSacrifice: 2, minPersistPlies: 4, minWa: 50, maxWb: 90, bestWithin: 1.0, enabled: true },
@@ -76,11 +77,13 @@ export function withConfig(base: MethodologyConfig, patch: {
   great?: Partial<MethodologyConfig["great"]>;
   brilliant?: Partial<MethodologyConfig["brilliant"]>;
   bands?: Partial<MethodologyConfig["bands"]>;
+  mate?: Partial<MethodologyConfig["mate"]>;
 }): MethodologyConfig {
   return deepFreeze({
     ...base,
     accuracyMode: patch.accuracyMode ?? base.accuracyMode,
     bands: { ...base.bands, ...patch.bands },
+    mate: { ...base.mate, ...patch.mate },
     great: { ...base.great, ...patch.great },
     brilliant: { ...base.brilliant, ...patch.brilliant },
   });
