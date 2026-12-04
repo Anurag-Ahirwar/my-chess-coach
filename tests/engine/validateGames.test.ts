@@ -106,7 +106,7 @@ describe.runIf(MODE === "live")(`validation report: the ${COUNT} most recent Che
       "|---|---|---|---|---|---|---|",
       ...listing,
       "",
-      "**To review a game in the app:** run `npm run dev`, open http://localhost:5173, enter your username under Chess.com, choose Find games and open the game (they are listed newest first). Choose the Standard preset and Analyse game. The browser uses the same engine build, settings and fixed node budget, so it should give the same labels and accuracy as this report.",
+      "**To review a game in the app:** run `npm run dev`, open http://localhost:5173, enter your username under Chess.com and choose Find games. Games are listed one month at a time, newest first; pick an older month with the Month selector. Choose Review on the game, check the preset is Standard, then Analyse game. The browser uses the same engine build, settings and fixed node budget, so it should give the same labels and accuracy as this report (checked on one game: identical accuracy, ACPL and label counts).",
       "Great (!) and Brilliant (!!) are hidden by default; turn on experimental labels in the review to see them.",
     ];
     write("report.md", renderReport(`Validation report: your ${games.length} most recent Chess.com games`, results, notes));
