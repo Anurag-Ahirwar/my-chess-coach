@@ -115,7 +115,7 @@ Node child processes, same 33 positions (every 8th position of 02-blitz and 21-d
 
 ## 6. Review derivation and the review page (Phase 3, 2026-11-25)
 
-Machine: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz, 12 logical cores, Node v24.22.1, Chromium 156.0.8078.4. Report only: no target is set yet (it is set from these numbers with the owner's approval). Raw data: `docs/benchmarks/2026-11-25-review-node.json` and `2026-11-25-review-browser.json`.
+Machine: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz, 12 logical cores, Node v24.22.1, Chromium 156.0.8078.4. Target (owner decision O3, 2026-12-04): **95th percentile ≤ 1 s** for the 207-ply game (14-blitz); the single slowest run is not the target. Raw data: `docs/benchmarks/2026-11-25-review-node.json` and `2026-11-25-review-browser.json`.
 
 ### 6.1 Derivation in Node (`BENCH_REVIEW=<file> npm run bench:review`)
 5 warm-up and 30 measured runs, milliseconds. The last four columns are medians of separate measurements of each part, so they don't add up to the total: "SAN" converts one line per position only, and "classify" uses Standard settings with a fixed legal-move count.

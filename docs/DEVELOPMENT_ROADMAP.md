@@ -233,15 +233,22 @@ Implemented on branch `phase-2` in four commits (Stages 1–4). The approved Sta
 
 **Stage 2 accepted by the owner on 2026-11-25** at `578969e`, with CI green in all four jobs (run 45476024740). Stage 3 and the merge into `main` each need separate approval. Open items carried into Stage 3:
 
-| # | Open item | Needs |
+| # | Open item | Decision (owner, 2026-12-04) |
 |---|---|---|
-| O1 | Keep the `@perf` gates isolated, or run them in parallel and make the page faster (TESTING_STRATEGY §5) | Owner decision |
-| O2 | Review of the five phase-fixture boundaries (Phase 3 DoD 7) | Owner review |
-| O3 | Target for total derivation time (proposed: 1 s for a 207-ply game) | Owner decision |
-| O4 | Browser storage on the Firefox/Windows CI runner sometimes stalls for 12 s or more (runs 45457517299 and 45473095298). Cause unknown; it can fail other tests with short waits. | Investigation if it recurs |
-| O5 | Opening a stored game and the Home list wait for storage without a limit (TESTING_STRATEGY §4.8b) | Owner decision |
+| O1 | Keep the `@perf` gates isolated, or run them in parallel and make the page faster (TESTING_STRATEGY §5) | **Keep them isolated.** The failures came from other tests running Stockfish at the same time. |
+| O2 | Review of the five phase-fixture boundaries (Phase 3 DoD 7) | **Owner to review** `tests/fixtures/phases/annotations.json` (so far confirmed only by two scripts). Open. |
+| O3 | Target for total derivation time | **95th percentile ≤ 1 s** for the 207-ply game (measured 550 ms; the slowest single run, 959 ms, is not the target). |
+| O4 | Browser storage on the Firefox/Windows CI runner sometimes stalls for 12 s or more (runs 45457517299 and 45473095298). Cause unknown; it can fail other tests with short waits. | **No action** unless it happens again. |
+| O5 | Opening a stored game and the Home list wait for storage without a limit | **Fixed:** the same 3 s limit as imports, then a message, and they keep waiting (TESTING_STRATEGY §4.8b). |
 
-Already planned for Stage 3: the owner's 10 games, the blunder threshold (U2), the Chess.com accuracy comparison, how often Great is awarded, the 36...Qf3 case, and the Phase 3 acceptance record.
+**Stage 3 decisions (owner, 2026-12-04), after the validation report on the owner's 10 most recent games (kept local, not committed):**
+
+| # | Decision |
+|---|---|
+| S1 | **Methodology 1.1.0:** in a decided position (the mover already at −10.00 or worse before allowing a mate, or still +10.00 or better after losing one) the mate rules set no minimum and can't make a Miss. Mistake and Blunder levels unchanged. Fixes 02-blitz 36...Qf3. On the owner's games it removes 18 labels (15 Inaccuracies, 3 Misses → Best); accuracy and ACPL unchanged (methodology §5.4, changelog). |
+| S2 | **U2: the blunder threshold stays at 20 Win%.** At 15, 9 Mistakes (losses 15.6–20) would become Blunders and nothing else would change. With S1 this keeps label tuning to one change (exit criterion). |
+| S3 | **Great and Brilliant stay hidden by default.** 18 Greats in 10 games (almost one per player per game), no Brilliants: too common to mean much. Revisit the Great rules later. |
+| S4 | Chess.com accuracy comparison: **not computable** (only 1 of the 10 games has Chess.com's accuracy, so 2 values); report-only. |
 
 ### Phase 4 — AI coach (Gemini) → **M2**
 
@@ -341,7 +348,7 @@ M1 (a usable free reviewer) is about 12–19 days in.
 | ID | Decision | Options | Recommendation | Needed by |
 |---|---|---|---|---|
 | U1 | Project licence | Private / GPL-3.0 | GPL-3.0 if it is ever shared; stays private otherwise | Before any distribution |
-| U2 | Blunder threshold | 20 Win% (our default) / 15 (Lichess) | Start at 20 and review after 10 real games | End of Phase 3 |
+| U2 | Blunder threshold | 20 Win% (our default) / 15 (Lichess) | **Decided 2026-12-04: stays at 20** (Phase 3 Stage 3, S2) | Resolved |
 | U3 | Rating-aware Win% curve | No / later | Later (needs calibration data; it would be a separate, clearly non-Lichess mode) | Post-M3 |
 | U4 | ~~Engine build for the Deep preset~~ **Decided 2026-11-11: lite only.** The full build is not added (BENCHMARKS §3). Revisit only if Phase 3 classification shows instability that a stronger network would fix. | — | — | Resolved |
 | U5 | API key storage | Memory only / remember in IndexedDB / local proxy | Memory by default + opt-in remember | Phase 4 |
