@@ -29,6 +29,7 @@ export function ReviewPage() {
   const { gameId = "" } = useParams();
   const game = useGames((state) => state.byId[gameId]);
   const missing = useGames((state) => state.missing[gameId] === true);
+  const slow = useGames((state) => state.slowLoads[gameId] === true);
   const load = useGames((state) => state.load);
 
   useEffect(() => {
@@ -47,8 +48,10 @@ export function ReviewPage() {
   }
   if (!game) {
     return (
-      <p className="text-muted" role="status">
-        Loading game…
+      <p className="text-muted" role="status" data-testid="loading-game">
+        {slow
+          ? "Browser storage isn't answering yet, so this game can't be opened. It opens as soon as storage answers; if it doesn't, reload the page."
+          : "Loading game…"}
       </p>
     );
   }

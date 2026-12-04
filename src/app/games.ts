@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { GameRecord } from "@/core/game/types";
+import { StorageError } from "@/infra/storage/errors";
 import { STORAGE_WAIT_MS, getRepositories, reportStorageError, requestPersistenceOnce } from "./storage";
 
 /**
@@ -18,12 +19,16 @@ interface GamesStore {
   listLoaded: boolean;
   /** Ids looked up in storage and not found. */
   missing: Record<string, true>;
+  /** Ids still being looked up after the storage wait (O5): storage is slow, the page says so. */
+  slowLoads: Record<string, true>;
+  /** The saved-games list is still loading after the storage wait (O5). */
+  listSlow: boolean;
   /** Adds games in memory at once, then saves them; resolves when saved (or the failure is reported). Never rejects. */
   add: (records: readonly GameRecord[]) => Promise<void>;
-  /** Loads one game from storage if it isn't in memory. */
-  load: (id: string) => Promise<void>;
-  /** Loads every saved game (for the home page list). */
-  loadAll: () => Promise<void>;
+  /** Loads one game from storage if it isn't in memory. Past `waitMs` it marks the id slow and keeps waiting. */
+  load: (id: string, waitMs?: number) => Promise<void>;
+  /** Loads every saved game (for the home page list). Past `waitMs` it marks the list slow and keeps waiting. */
+  loadAll: (waitMs?: number) => Promise<void>;
 }
 
 /** How long an import waits for its save before opening the review anyway (owner decision, 2026-11-25). */
@@ -31,6 +36,23 @@ export const SAVE_WAIT_MS = STORAGE_WAIT_MS;
 
 /** Saves in progress per game, so an earlier save finishing can't hide a later one of the same game. */
 const savesInProgress = new Map<string, number>();
+
+/**
+ * Awaits a storage read in full, but calls `onSlow` once if it takes longer than `waitMs`
+ * (owner decision O5, 2026-12-04): a read that has nothing to show without storage keeps waiting,
+ * and the page says why instead of showing "Loading…" forever. The banner gets the "slow" message.
+ */
+async function readWithin<T>(read: () => Promise<T>, waitMs: number, onSlow: () => void): Promise<T> {
+  const timer = setTimeout(() => {
+    reportStorageError(new StorageError("slow", `Browser storage did not answer within ${waitMs} ms.`));
+    onSlow();
+  }, waitMs);
+  try {
+    return await read();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function without<T>(map: Record<string, T>, key: string): Record<string, T> {
   const next = { ...map };
@@ -44,6 +66,8 @@ export const useGames = create<GamesStore>((set, get) => ({
   order: [],
   listLoaded: false,
   missing: {},
+  slowLoads: {},
+  listSlow: false,
 
   add: async (records) => {
     for (const { id } of records) savesInProgress.set(id, (savesInProgress.get(id) ?? 0) + 1);
@@ -86,32 +110,37 @@ export const useGames = create<GamesStore>((set, get) => ({
     }
   },
 
-  load: async (id) => {
+  load: async (id, waitMs = STORAGE_WAIT_MS) => {
     if (get().byId[id]) return;
     try {
-      const game = await (await getRepositories()).games.get(id);
-      if (game) set((state) => ({ byId: { ...state.byId, [id]: game } }));
-      else set((state) => ({ missing: { ...state.missing, [id]: true } }));
+      const game = await readWithin(
+        async () => (await getRepositories()).games.get(id),
+        waitMs,
+        () => set((state) => ({ slowLoads: { ...state.slowLoads, [id]: true } })),
+      );
+      // An import of the same game while storage was slow is kept (it is the newer copy).
+      if (game) set((state) => ({ byId: state.byId[id] ? state.byId : { ...state.byId, [id]: game }, slowLoads: without(state.slowLoads, id) }));
+      else set((state) => ({ missing: { ...state.missing, [id]: true }, slowLoads: without(state.slowLoads, id) }));
     } catch (error) {
       reportStorageError(error);
-      set((state) => ({ missing: { ...state.missing, [id]: true } }));
+      set((state) => ({ missing: { ...state.missing, [id]: true }, slowLoads: without(state.slowLoads, id) }));
     }
   },
 
-  loadAll: async () => {
+  loadAll: async (waitMs = STORAGE_WAIT_MS) => {
     try {
-      const games = await (await getRepositories()).games.list();
+      const games = await readWithin(async () => (await getRepositories()).games.list(), waitMs, () => set({ listSlow: true }));
       set((state) => {
         const byId = { ...state.byId };
         for (const game of games) byId[game.id] ??= game;
         // Saved games in their stored order, then anything only in memory (e.g. storage failed).
         const stored = games.map((game) => game.id);
         const memoryOnly = state.order.filter((id) => !stored.includes(id));
-        return { byId, order: [...memoryOnly, ...stored], listLoaded: true };
+        return { byId, order: [...memoryOnly, ...stored], listLoaded: true, listSlow: false };
       });
     } catch (error) {
       reportStorageError(error);
-      set({ listLoaded: true });
+      set({ listLoaded: true, listSlow: false });
     }
   },
 }));

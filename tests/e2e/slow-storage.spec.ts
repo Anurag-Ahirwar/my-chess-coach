@@ -123,3 +123,28 @@ test("storage that never answers doesn't block a Chess.com import", async ({ pag
   const list = page.getByRole("list", { name: "Chess.com games" }).getByRole("listitem");
   await expect(list).toHaveCount(games.length, { timeout: 15_000 });
 });
+
+// Owner decision O5 (2026-12-04): opening a saved game and the Home list wait for storage with the
+// same 3 s limit, then say why instead of "Loading…" forever, and keep waiting.
+test("a saved game opened while storage never answers says why instead of loading forever", async ({ page }) => {
+  await pastePgn(page, PGN);
+  await expect(moves(page)).toBeVisible({ timeout: 8000 });
+  await expect(notice(page)).toHaveCount(0); // saved normally
+  await page.addInitScript(delayStorage, null);
+  await page.reload();
+  await expect(page.getByTestId("loading-game")).toContainText("Browser storage isn't answering yet", { timeout: 8000 });
+  await expect(page.getByText("Game not found")).toHaveCount(0);
+  await page.getByRole("link", { name: "Chess Coach" }).click();
+  await expect(page.getByTestId("list-slow")).toBeVisible({ timeout: 8000 });
+});
+
+test("a saved game opened while storage is slow opens once it answers", async ({ page }) => {
+  test.setTimeout(90_000);
+  await pastePgn(page, PGN);
+  await expect(moves(page)).toBeVisible({ timeout: 8000 });
+  await expect(notice(page)).toHaveCount(0);
+  await page.addInitScript(delayStorage, 9000);
+  await page.reload();
+  await expect(page.getByTestId("loading-game")).toContainText("Browser storage isn't answering yet", { timeout: 8000 });
+  await expect(moves(page)).toBeVisible({ timeout: 40_000 });
+});

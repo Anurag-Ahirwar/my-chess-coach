@@ -10,6 +10,7 @@ export function HomePage() {
   const order = useGames((state) => state.order);
   const byId = useGames((state) => state.byId);
   const listLoaded = useGames((state) => state.listLoaded);
+  const listSlow = useGames((state) => state.listSlow);
   const loadAll = useGames((state) => state.loadAll);
   const storageMode = useStorageStatus((state) => state.mode);
   const unsaved = useGames((state) => state.unsaved);
@@ -30,6 +31,11 @@ export function HomePage() {
         <ChessComImport />
         <PgnImport />
       </div>
+      {listSlow && !listLoaded && (
+        <p className="text-sm text-muted" role="status" data-testid="list-slow">
+          Browser storage isn't answering yet, so your saved games aren't listed. They appear as soon as it answers.
+        </p>
+      )}
       {games.length > 0 && (
         <Card title="Your games">
           <GameList games={games} label="Your games" />
