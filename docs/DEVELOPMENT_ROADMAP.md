@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 in progress** on branch `phase-3`: Stage 1 and Stage 2 (Milestones 1–4) accepted. Stage 3 (real-game validation) approved on 2026-12-04 and in progress. Not merged. |
+| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 in progress** on branch `phase-3`: Stages 1 and 2 accepted; Stage 3 done (methodology 1.1.0). Acceptance record: 26 of 27 PASS, 1 PENDING (the owner's review of the phase fixtures). Awaiting the owner's acceptance and approval to merge. Not merged. |
 | Date | 2026-11-03 |
 
 ---
@@ -250,6 +250,48 @@ Implemented on branch `phase-2` in four commits (Stages 1–4). The approved Sta
 | S3 | **Great and Brilliant stay hidden by default.** 18 Greats in 10 games (almost one per player per game), no Brilliants: too common to mean much. Revisit the Great rules later. |
 | S4 | Chess.com accuracy comparison: **not computable** (only 1 of the 10 games has Chess.com's accuracy, so 2 values); report-only. |
 
+#### Phase 3 acceptance record (2026-12-04)
+
+**Overall: 26 of 27 items PASS, 1 PENDING (item 7: the owner's review of the phase-boundary fixtures, O2).** Code at `bd6461d`: CI run [47289800006](https://github.com/Anurag-Ahirwar/my-chess-coach/actions/runs/47289800006) is green in all four jobs. Methodology **1.1.0**. Merging `phase-3` into `main` awaits the owner's approval. Status meanings: [TESTING_STRATEGY §7](TESTING_STRATEGY.md#7-acceptance-status).
+
+| # | Definition of Done | Status | Evidence |
+|---|---|---|---|
+| 1 | Eval tests (both sides to move, mate for each side) | PASS | `tests/unit/core/eval/eval.test.ts`: perspective for both sides (cp and mate, both signs), terminal results for each side, mate and terminal scores mapped to the ceiling, the ±1000 cp clamp, and symmetry and bound properties. |
+| 2 | A table test for every row of §5.3/§5.4; Miss, Forced and Book tests | PASS | `tests/unit/core/classify/pipeline.test.ts`: every band boundary; every mate-rule row for White and for Black, including the 1.1.0 decided rows and the cp −999/+999 boundary; Miss, positive and negative cases, plus "a decided Mate lost is not a Miss"; Forced, Book and missing evaluations. |
+| 3 | Great and Brilliant fixtures behind flags; "omit when unknown" | PASS | `tests/unit/core/classify/curated.test.ts` on `tests/fixtures/classify/positions`: positive and negative fixtures, every engine line legal; the flags switch both off; Brilliant takes precedence over Great. Hidden in the UI by default (owner decision S3). |
+| 4 | Ported Lichess unit vectors and algorithm edge cases | PASS | `tests/unit/core/accuracy/accuracy.test.ts`: layer 1 (lila's AccuracyPercentTest scenarios, re-expressed, with Black-to-move-first mirrors) and layer 2 (algorithm edge cases). |
+| 5a | Lichess cross-check, 50 games: accuracy within ±1 (rounded), undefined-ness matching | PASS | `tests/integration/lichess-crosscheck.test.ts`, 50 pseudonymised games with Lichess's own evaluations (window sizes 2–8). Unchanged by 1.1.0: labels never feed accuracy. |
+| 5b | ACPL within ±1 on the same games (internal validation, D5) | PASS | Same test and games. Not a compatibility claim (methodology §0). |
+| 6 | Mirror and no-mutation properties | PASS | `tests/unit/core/review/review.test.ts`: flipping the board, swapping colours and negating scores gives the same labels and accuracies; deriving twice from deep-frozen inputs gives identical results and leaves the inputs unchanged. |
+| 7 | Phase-boundary fixtures | **PENDING** | `tests/unit/core/phases/phases.test.ts` passes on the 5 annotated games in `tests/fixtures/phases/annotations.json`. The annotations were made by a script and confirmed by a second, independent script; **the owner's review (O2) is open**, so this item isn't signed off. |
+| 8 | Regression snapshots for 10 games; methodology version and changelog match the code | PASS | `tests/unit/core/review/regression.test.ts`: 10 snapshots at 1.1.0. `config.test.ts` checks that the document quotes every constant, the version and a changelog entry. The 1.1.0 change touched 2 moves of 02-blitz; the other nine snapshots changed only the version and config hash. |
+| 9 | No illegal move or line displayed | PASS | Every SAN comes from UCI replayed with chess.js (`review.test.ts`, `regression.test.ts`). Stage 3 validation report: every stored engine line replayed independently in all 20 games (10 regression, 10 of the owner's), 0 illegal. |
+| 10 | No wrong-perspective value displayed | PASS | `review-ui.spec.ts`: the bar and graph for a position good for White (+1.11) and one good for Black. Validation report: every graph point equals the Win% of the stored score and is on the correct side of 50, in all 20 games. |
+| 11 | No engine top move labelled worse than the approved rule allows | PASS | Rule approved in Stage 3: 1.1.0 (decided positions set no mate minimum). Validation report under 1.1.0: **0** engine top moves graded below Excellent in the 10 regression games and in the owner's 10 games (under 1.0.0: one, 02-blitz 36...Qf3, now a fixed regression test). |
+| 12 | A complete imported game analysed and reviewed end to end | PASS | `review-engine.spec.ts` with the real engine; on the owner's game G1 the app's result matched the Node report exactly (accuracy, ACPL and every label count). |
+| 13 | Every analysed move labelled, or ungraded with a reason | PASS | `regression.test.ts`; validation report check "every move labelled or explained" in all 20 games; `review-ui.spec.ts` "a failed position leaves its moves ungraded". |
+| 14 | Best move, best line, refutation line, arrows and badge follow navigation | PASS | `review-ui.spec.ts` "the bar, graph, badge, arrows and move panel follow navigation by graph click and keyboard"; the validation report checks the shown lines against the stored ones. |
+| 15 | Eval bar and graph correct, synchronised, clickable and keyboard-navigable | PASS | `review-ui.spec.ts` (graph click and keyboard), `review-engine.spec.ts` (Tab reaches every review control). |
+| 16 | Accuracy (with mode), phase accuracy, ACPL, label counts, opening, "N moves not included" | PASS | `review-ui.spec.ts`, `review-engine.spec.ts`. Validation report re-tallies every summary number, including the 6-move phase rule with §6.5 slicing, in all 20 games. |
+| 17 | Partial analyses never show final-looking statistics | PASS | `review-ui.spec.ts` "a partial analysis shows what is known and no final numbers, and is not cached"; `review-engine.spec.ts` (stopped analysis, reload during a run). |
+| 18 | "About this analysis" and "About / Licences" present and accurate | PASS | `review-ui.spec.ts` "About / Licences lists every library and links the engine licence"; About this analysis shows the methodology version (now 1.1.0) and engine settings. |
+| 19 | Cached reviews reopen without the engine; a version change re-derives | PASS | `review-worker.spec.ts` (reload reads the cache), `review-engine.spec.ts` (no engine work on reload); `reviewService.test.ts` "derives again under a different methodology version". A 1.0.0 cache entry is a different key, so 1.1.0 derives again; raw analyses are never modified. |
+| 20 | All Phase 1 and Phase 2 tests pass; coverage thresholds met | PASS | `npm run check`: **873** unit and integration tests; coverage 97.83% statements, 95.25% branches overall (`core/review` 100% lines). `test:engine`: 26 passed, 12 opt-in skipped (recorders, benchmarks, validation). Chromium E2E **62** passed, 4 skipped (screenshots, opt-in). Two Phase 2 E2E tests changed in Stage 2 for decision Q4 (the controls moved to the "Analysis" card; locators and the `@perf` tag only, checks unchanged). |
+| 21 | Perf gates: no long task over 50 ms (analysis, cached and uncached open, rapid navigation) | PASS | `chromium-perf` (alone, owner decision O1): 2 of 2, locally on `bd6461d` and in CI. Firefox has no Long Tasks API and runs the functional checks only. |
+| 22 | Derivation time within the approved target | PASS | Target (O3): p95 ≤ 1 s for the 207-ply game. Measured 2026-12-04 at 1.1.0 (Node, BENCHMARKS §6.5): **506.2 ms p95** (496.3 median, 518.2 max). A first run that day on a loaded machine gave 612.1 ms p95, also within target. |
+| 23 | Accessibility (axe, keyboard) and 375 px | PASS | `accessibility.spec.ts`, `review-ui.spec.ts` (no serious or critical axe violations in light and dark, fits 375 px), `responsive.spec.ts`, keyboard tests in `review-engine.spec.ts`. |
+| 24 | CI green in all jobs, including Firefox on Ubuntu and Windows | PASS | Run [47289800006](https://github.com/Anurag-Ahirwar/my-chess-coach/actions/runs/47289800006) on `bd6461d`: check + engine, Chromium/Ubuntu (with perf gates), Firefox/Ubuntu and Firefox/Windows all succeeded. Firefox/Windows had two storage-stall failures in Stage 2 (O4: no action unless it recurs). |
+| 25 | Production build and licence check pass | PASS | `npm run build` succeeds (bundle-size warning only). `npm run licenses`: 20/20 allowed, including `stockfish@19.0.1 GPL-3.0` and `dexie@4.4.7 Apache-2.0`. |
+| 26 | Automated validation report on the owner's 10 games produced (kept local) | PASS | `npm run validate:games` → `local/validation/report.md` (gitignored; the username, games and report are not committed). All checks pass in all 10 games. A deeper re-search of all 34 mate-rule moves (diagnostic only) is in `local/validation/mate-probe.md`. |
+| 27 | The owner reviewed the labels and decided U2; any change versioned and recorded | PASS | Decisions S1–S4 above (2026-12-04). U2 stays at 20. The one label change, 1.1.0, is in the methodology changelog; on the owner's games it changes 18 labels (15 Inaccuracies and 3 Misses → Best), with accuracy and ACPL identical. |
+
+**Phase 3 follow-ups:**
+- **O2:** the owner's review of the 5 phase-fixture boundaries (item 7).
+- **Great rules:** revisit later (S3); Great and Brilliant stay hidden by default.
+- **O4:** Firefox/Windows CI storage stalls, only if they recur.
+- **Known limit of 1.1.0:** a mate-rule label from a search-horizon artefact outside a decided position is not fixed (1 of the 9 found: 16-rapid 80. Ka1, Blunder); only a deeper search would fix it, which was ruled out as a fix.
+
+
 ### Phase 4 — AI coach (Gemini) → **M2**
 
 **Build**
@@ -363,4 +405,4 @@ M1 (a usable free reviewer) is about 12–19 days in.
 
 ## 7. Immediate next step
 
-Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). **Now: Phase 3 Stage 3** (approved 2026-12-04). Merging into `main` needs the owner's separate approval.
+Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). Phase 3 Stage 3 is done: the acceptance record (§ Phase 3) has 26 of 27 items PASS and 1 PENDING (the owner's review of the phase fixtures). **Next: the owner's acceptance of Phase 3, then, with explicit approval, the merge of `phase-3` into `main`.**

@@ -159,3 +159,23 @@ Converting engine lines to SAN with chess.js dominates (73–81% of the total); 
 ### 6.4 Not done as planned
 - The Node benchmark is a gated test in the `engine` project rather than `vitest bench`, which can't report the split and the 95th percentile together.
 - The app has no `performance.mark` calls; the timings the review store already keeps are read instead, so Worker start isn't separated from message copying, and Event Timing was measured in Chromium only.
+
+### 6.5 Re-measured at methodology 1.1.0 (2026-12-04, Node, same machine)
+
+Raw data: `docs/benchmarks/2026-12-04-review-node.json`. Target (O3): p95 ≤ 1 s for the 207-ply game.
+
+| Game | Plies | Median | p95 | Max |
+|---|---|---|---|---|
+| 23-daily | 20 | 37.7 | 42.3 | 42.9 |
+| 07-bullet | 38 | 73.9 | 86 | 86 |
+| 06-blitz | 68 | 123.6 | 131.6 | 142.4 |
+| 02-blitz | 76 | 214.1 | 230.6 | 235.9 |
+| 21-daily | 86 | 208.1 | 227.4 | 231.7 |
+| 10-bullet | 133 | 350.9 | 391.2 | 401.8 |
+| 19-rapid | 134 | 323.2 | 352.4 | 360.8 |
+| 12-blitz | 139 | 364.8 | 388.7 | 389.5 |
+| 16-rapid | 160 | 470.1 | 489.7 | 498.7 |
+| **14-blitz** | **207** | **496.3** | **506.2** | **518.2** |
+| synthetic-300 | 300 | 848.1 | 870.6 | 876.4 |
+
+**Within target.** A first run the same day, with other work on the machine, was noisier: 14-blitz 589.6 / 612.1 / 691.9 ms (still within target), 16-rapid 515.8 / 980.1 / 1196.5 ms. The second run, kept here, matches the 2026-11-25 numbers. The 1.1.0 rule change doesn't affect derivation cost.
