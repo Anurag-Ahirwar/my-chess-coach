@@ -25,7 +25,6 @@ import { realOpeningIndex } from "../helpers/openings";
 import { renderReport, validateGame, type GameValidation } from "../helpers/validationReport";
 import { nodeEngineFleet } from "./nodeTransport";
 
-
 const ROOT = join(import.meta.dirname, "..", "..");
 const OUT = join(ROOT, "local", "validation");
 const USER_FILE = join(ROOT, "local", "chesscom-user.txt");
@@ -33,8 +32,12 @@ const COUNT = 10;
 // The regression games (decision Q3), as in recordReviews.test.ts and the snapshot test.
 const REGRESSION_GAMES = ["06-blitz", "19-rapid", "10-bullet", "12-blitz", "14-blitz", "23-daily", "07-bullet", "02-blitz", "16-rapid", "21-daily"];
 
+// Runs only when asked for: `npm run validate:games` (npm sets npm_lifecycle_event to the script
+// name) or VALIDATE_GAMES. Never as part of `npm run test:engine`, which must not call Chess.com
+// or rewrite the local report just because a username file exists.
+const ASKED = process.env["npm_lifecycle_event"] === "validate:games" || process.env["VALIDATE_GAMES"] !== undefined;
 const user = process.env["LIVE_CHESSCOM_USER"]?.trim() || (existsSync(USER_FILE) ? readFileSync(USER_FILE, "utf8").trim() : "");
-const MODE = process.env["VALIDATE_GAMES"] === "regression" ? "regression" : user ? "live" : undefined;
+const MODE = !ASKED ? undefined : process.env["VALIDATE_GAMES"] === "regression" ? "regression" : user ? "live" : undefined;
 
 const client = new ChessComClient({
   fetch: (input, init) => fetch(input, { ...init, headers: { ...init?.headers, "User-Agent": "chess-coach-validation/0.1 (local)" } }),
