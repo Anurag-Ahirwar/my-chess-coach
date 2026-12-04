@@ -27,6 +27,7 @@ See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) and [docs/BENCHMA
 | `npm run record:engine` | Re-record the golden engine transcripts (`-- --verify` checks they reproduce exactly) |
 | `npm run bench` / `npm run bench:builds` | Benchmarks (browser; lite vs full engine build) → `docs/benchmarks/` |
 | `LIVE_CHESSCOM_USER=<name> npm run test:live` | Import your 10 most recent Chess.com games through the real API and verify every move |
+| `LIVE_CHESSCOM_USER=<name> npm run validate:games` | Phase 3 validation report on your 10 most recent games: analyses each once at Standard, then checks lines, graph and summaries. Writes only to `local/validation/` (gitignored). The username can also go in `local/chesscom-user.txt` |
 
 In PowerShell, set the variable first: `$env:LIVE_CHESSCOM_USER="name"; npm run test:live`.
 

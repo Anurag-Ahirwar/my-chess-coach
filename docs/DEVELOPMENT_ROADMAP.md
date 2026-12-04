@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 in progress** on branch `phase-3`: Stage 1 and Stage 2 (Milestones 1–4) accepted. Stage 3 not started; it needs the owner's approval. Not merged. |
+| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 in progress** on branch `phase-3`: Stage 1 and Stage 2 (Milestones 1–4) accepted. Stage 3 (real-game validation) approved on 2026-12-04 and in progress. Not merged. |
 | Date | 2026-11-03 |
 
 ---
@@ -356,4 +356,4 @@ M1 (a usable free reviewer) is about 12–19 days in.
 
 ## 7. Immediate next step
 
-Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). **Next: Phase 3 Stage 3. It does not start until the owner explicitly approves it.**
+Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). **Now: Phase 3 Stage 3** (approved 2026-12-04). Merging into `main` needs the owner's separate approval.

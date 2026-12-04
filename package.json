@@ -24,6 +24,7 @@
     "record:engine": "node scripts/record-engine-fixtures.mjs",
     "bench": "playwright test -c playwright.bench.config.ts",
     "bench:review": "vitest run --project engine tests/engine/benchReview.test.ts",
+    "validate:games": "vitest run --project engine tests/engine/validateGames.test.ts",
     "bench:builds": "node scripts/benchmark-engine-builds.mjs"
   },
   "dependencies": {

@@ -20,3 +20,6 @@ public/openings/
 
 # The owner's local notes and prompts (decision D15)
 Claude outputs/
+
+# Stage 3 validation of the owner's own games, username and report: never committed (the repository is public)
+local/
