@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main, phase-2]
+    branches: [main, phase-2, phase-3]
   pull_request:
   workflow_dispatch:
 
@@ -50,6 +50,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npx playwright test --project=${{ matrix.browser }}
+        env:
+          CI: "true"
+      # Performance gates (@perf) run alone, after the rest, so other tests can't starve the page.
+      - if: matrix.browser == 'chromium'
+        run: npx playwright test --project=chromium-perf --workers=1
         env:
           CI: "true"
       - if: failure()
