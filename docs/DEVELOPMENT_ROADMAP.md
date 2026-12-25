@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 merged into `main`** on 2026-12-07 (merge commit `25abc91`, methodology 1.1.0). Acceptance record: 26 of 27 PASS, 1 PENDING (item 7, the owner's review of the phase fixtures). |
+| Status | v0.6 — **Phases 1 to 3 are accepted and merged into `main`** (Phase 3: 26 of 27 items PASS, item 7, the owner's review of the phase-boundary fixtures, still PENDING; merge commit `25abc91`, methodology 1.1.0). **Polish round 3.1** (five small fixes found in testing, and CI on every branch) is merged as `1afcaaf`. **Roadmap changed by the owner on 2026-12-26** (§1.1): Phase 4 is now mistake patterns and practice (no AI), Phase 5 the AI coach, Phase 6 the mistake library, retry drills, backup and dashboard. **Phase 4 is in progress** on branch `phase-4`: the specs are updated first (Stage 2), then the detectors (Stage 3). |
 | Date | 2026-11-03 |
 
 ---
@@ -13,9 +13,41 @@
 |---|---|
 | **Chess.com import moves from Phase 5 to Phase 1.** | It is two CORS-enabled GET endpoints and is low risk. It is also the main way the user brings in games, and Phase 2–3 testing needs real games. |
 | **IndexedDB starts in Phase 2, not Phase 6.** | Resumable analysis and "don't re-analyse on reload" need persistence as soon as the engine exists. |
-| **The template coach comes before the LLM coach in Phase 4.** | It gives a useful coach panel without a key, and it is the fallback for every AI failure. |
-| **Phase 4 implements Gemini only. Claude and OpenAI move to Phase 4b.** | Prompts, schemas and the validator get tuned against one provider first. The interfaces stay provider-independent. |
-| **The mistake library and retry mode get their own phase (5), before statistics (6).** | They give learning value from a single game. Statistics need dozens of analysed games before they mean anything. |
+| **The template coach comes before the LLM coach in Phase 5.** | It gives a useful coach panel without a key, and it is the fallback for every AI failure. (Phase 4 before 2026-12-26; see §1.1.) |
+| **Phase 5 implements Gemini only. Claude and OpenAI move to Phase 5b.** | Prompts, schemas and the validator get tuned against one provider first. The interfaces stay provider-independent. (Phases 4 and 4b before 2026-12-26.) |
+| **The mistake library and retry mode get their own phase (6), after the patterns and the coach.** | They give learning value from a single game, and the retry drills with spaced repetition reuse the motif tags and the batch-analysed games. (Phase 5, before statistics, until 2026-12-26.) |
+| **Mistake patterns and practice (Phase 4) come before the AI coach (2026-12-26, owner).** | See §1.1. |
+
+### 1.1 Roadmap change of 2026-12-26 (owner decision)
+
+| | Old plan | New plan |
+|---|---|---|
+| Phase 4 | AI coach (Gemini) | **Mistake patterns and practice**, no AI |
+| Phase 5 | History, mistake library, retry, backup | **AI coach (Gemini)**, which then also narrates the patterns |
+| Phase 6 | Batch analysis, statistics, dashboard, training plan | **Mistake library with retry drills and spaced repetition, backup, statistics dashboard** |
+| Milestones | M2 Coach, M3 Personal trainer | **M2 Patterns and practice, M3 Coach, M4 Personal trainer** |
+
+**Reason.** The motif detectors are needed by both features. Pattern detection plus practice is deterministic, needs no API key, and is the feature the owner wants first. The AI later explains patterns that code has already found. Nothing already accepted changes: Phases 1 to 3 and the methodology (1.1.0) are untouched.
+
+**Where the old content went.** `core/motifs` (P1 set), batch analysis, `core/stats`, evidence-gated pattern claims, the "analyse N more games" messaging and the Lichess themed-puzzle links move into the new Phase 4. The pattern narrative and the phrasing of the training plan (LLM) join the coach in Phase 5. The dashboard joins the old Phase 5 content (game library, mistake library, retry, variation explorer, backup) in Phase 6. Older text that says "M2" meaning the coach now means **M3**; "Phase 4b" is now "Phase 5b". Two milestone references keep "M2" on purpose, because they only mean "after the next release, at a quiet moment": the Node 26 re-evaluation (U12, risk R12, architecture D0). U10 (desktop wrapper, which depends on API-key security) moves to "after M3".
+
+**Phase 4 planning decisions (owner, 2026-12-26; the answers to Q1 to Q7 of the Phase 4 prompt were approved in Stage 0, and the four additional decisions with them).**
+
+| # | Decision |
+|---|---|
+| Q1 | **Methodology 1.2.0, one version.** Motif tags live in `MoveAnalysis.motifs` and are cached with the review. Changing a motif rule bumps the minor version even though labels do not change; a bug fix in a detector is a patch. Hiding a detector in the UI is display-only and needs no new version or re-derivation (as for Great and Brilliant). |
+| Q2 | **Batch preset and size.** Quick by default, N = 50 (maximum 200), the owner can pick Standard. A game that already has a complete Standard or Deep analysis uses that instead of running Quick. |
+| Q3 | **`ignored_threat` is detected statically** (SEE and mate in one with chess.js), confirmed by the engine's own line, with no extra engine searches. Revisit only if its precision sample is below 8 of 10. |
+| Q4 | **`late_castling` after move 12**, counted after the owner's 12th move; games from a custom start position are excluded. |
+| Q5 | **Which games count:** standard chess only; every time class, with a filter; rated and casual; at least 5 moves by the owner (so abandoned games do not inflate the game count). PGN imports have no time class and are filed under "Other". |
+| Q6 | **Owner identity:** the existing `chesscomUsername` preference (U11); there is no separate "me" setting. If it is empty, the Patterns page asks for it. Saved games where neither player matches it are excluded and counted on the page. |
+| Q7 | **Aggregation runs on the fly** from the cached reviews, in a Worker. Only if reading and validating 200 reviews takes more than 1 s is a compact per-game table added (a Dexie version bump, derived data only). |
+| E1 | **Detectors run for both colours** during review derivation, so the cached review does not depend on the username. Only the owner's tags are aggregated and shown. |
+| E2 | **AI_COACH_DESIGN §11 clarifications** (no gate changes): see that section. |
+| E3 | **Overlapping patterns:** each move carries at most one tactical tag. `time_trouble`, `opening_deviation` and `late_castling` are context tags that can share a move's lost Win% with a tactical tag; the Patterns page says so. |
+| E4 | **Deep links:** the review opens at a given move with `?move=N`, so every piece of evidence opens the right position. |
+
+**Rejected as a pattern: "not using pawns enough".** It is a style statistic, not an engine-verified mistake, so no evidence-gated claim can be made from it. It may appear later only as a neutral statistic, never as a weakness.
 
 ## 2. Milestones
 
@@ -25,19 +57,21 @@ flowchart LR
     P1 --> P2["P2 Stockfish workers<br/>+ storage"]
     P2 --> P3["P3 Labels, accuracy,<br/>eval graph"]
     P3 --> M1(["M1 Free Game Review"])
-    M1 --> P4["P4 Motifs, template<br/>+ Gemini coach"]
-    P4 --> M2(["M2 Coach"])
-    M2 --> P4b["P4b Claude + OpenAI<br/>adapters"]
-    M2 --> P5["P5 History, mistake<br/>library, retry"]
-    P5 --> P6["P6 Patterns, stats,<br/>training plan"]
-    P6 --> M3(["M3 Personal trainer"])
+    M1 --> P4["P4 Mistake patterns<br/>and practice (no AI)"]
+    P4 --> M2(["M2 Patterns and practice"])
+    M2 --> P5["P5 Template<br/>+ Gemini coach"]
+    P5 --> M3(["M3 Coach"])
+    M3 --> P5b["P5b Claude + OpenAI<br/>adapters"]
+    M2 --> P6["P6 Mistake library, retry<br/>drills, backup, dashboard"]
+    P6 --> M4(["M4 Personal trainer"])
 ```
 
-Phase 4b is independent of Phases 5–6 and can be done whenever the Gemini coach is judged stable. Effort per phase is in §4.
+Phase 5b is independent of Phase 6 and can be done whenever the Gemini coach is judged stable. Phase 6 needs only Phase 4 (the motif tags and the batch-analysed games), so it can come before or after the coach. Effort per phase is in §4.
 
 - **M1 — "Free Game Review" (end of Phase 3).** A complete engine-based review with no AI. This is the first release worth using daily.
-- **M2 — "Coach" (end of Phase 4).** Explanations at three levels, from Gemini or the templates.
-- **M3 — "Personal trainer" (end of Phase 6).** Patterns, a dashboard and a training plan.
+- **M2 — "Patterns and practice" (end of Phase 4).** Motif tags on every move, batch analysis of the last N games, evidence-gated recurring patterns ranked by Win% lost, and practice built by code. No AI, no key.
+- **M3 — "Coach" (end of Phase 5).** Explanations at three levels, from Gemini or the templates, and the narration of the patterns.
+- **M4 — "Personal trainer" (end of Phase 6).** The mistake library with retry drills and spaced repetition, backup, and the statistics dashboard.
 
 ## 3. Phases
 
@@ -292,17 +326,40 @@ Implemented on branch `phase-2` in four commits (Stages 1–4). The approved Sta
 - **Known limit of 1.1.0:** a mate-rule label from a search-horizon artefact outside a decided position is not fixed (1 of the 9 found: 16-rapid 80. Ka1, Blunder); only a deeper search would fix it, which was ruled out as a fix.
 
 
-### Phase 4 — AI coach (Gemini) → **M2**
+### Phase 4 — Mistake patterns and practice (no AI) → **M2**
+
+Decided by the owner on 2026-12-26 (§1.1). Everything here is deterministic code: no LLM, no API key, no network calls except the existing Chess.com API (puzzle links are plain links). The design is in [AI_COACH_DESIGN](AI_COACH_DESIGN.md) §4 (detectors), §11 (evidence gates) and §12 (practice).
 
 **Build**
-- `core/motifs` (P1 set: hanging piece, missed capture, allowed/missed mate, fork/missed fork, time trouble, opening deviation).
-- The key-moment selector, the `CoachFacts` builder with its **move catalogue**, the `CoachText` token renderer (move chips, square highlights), and **template explanations** (no key needed).
+- **`core/motifs`**, the Phase 4 set: allowed/missed mate, hanging piece, bad capture, ignored threat, missed capture, fork/missed fork, late castling, opening deviation, time trouble. Each returns a tag with evidence or nothing, never guesses, and emits a tag only if the move cost something (the cost rule, §4 of the coach design). Detectors run for both colours inside the review derivation; the tags are cached with the review (methodology 1.2.0, labels unchanged).
+- **Batch analysis:** "analyse my last N games" for the configured username (default 50, maximum 200; Quick by default, Standard selectable). It reuses the engine pool at its `batch` priority, the serial Chess.com request queue and the analysis cache, so analysed games are not run again. Pausable, and resumable after a reload. The board and review stay responsive.
+- **`core/stats`:** per motif, the count, distinct games, rate per game and per 100 moves, total Win% lost, and the phase and time-class split. Evidence gates exactly as in the coach design §11 (Insufficient, Emerging, Established; Wilson 90% lower bound). Patterns are ranked by **total Win% lost**, not by count, and every claim carries its evidence list of `(gameId, ply)`.
+- **Practice, built by code:** the owner's own positions where a pattern happened (newest first; "find the better move", no spaced repetition), Lichess themed-puzzle links (links only), and opening repair (where the owner leaves theory, and the book moves).
+- **UI:** a Patterns page, a Practice section, the batch control, and the motif tags with their evidence in the review's move panel. Plain language (no "SEE", "PV", "ply"). Phone width and dark mode.
+
+**Tests**
+- Per detector: positive and negative positions (including the obvious false positives: a deliberate sacrifice, a desperado capture, an even trade, a threat that was already there, a king that is safe uncastled), a mirror test, and a test that it emits nothing when its inputs are missing.
+- Regression snapshots change only in `motifs` and the version; labels, accuracy, ACPL and the Lichess cross-check are unchanged.
+- The gates at their exact boundaries (9/10 games, 2/3 games, 4/5 occurrences, 24/25 games, the Wilson bound); ranking; evidence opens the right move.
+- Batch: cache reuse, pause and resume, a long-task gate (no main-thread task over 50 ms).
+
+**Exit criteria**
+- Labels, accuracy, ACPL and the Lichess cross-check are unchanged from 1.1.0.
+- No pattern is shown below its evidence gate. Every shown claim has evidence that opens the right move. Ranking is by Win% lost.
+- On the owner's last 50 games the owner judges a sample of 10 tags per detector. **A detector below 8 of 10 correct is hidden in the UI (not deleted) until fixed**, and the decision is recorded.
+- Derivation stays within the p95 ≤ 1 s target for the 207-ply game, and batch analysis causes no main-thread long task.
+- The app is fully functional without a key.
+
+### Phase 5 — AI coach (Gemini) → **M3**
+
+**Build**
+- The key-moment selector, the `CoachFacts` builder with its **move catalogue** (it consumes the Phase 4 motif tags), the `CoachText` token renderer (move chips, square highlights), and **template explanations** (no key needed).
 - The `LLMProvider` interface, contract tests and error taxonomy, plus the **Gemini adapter only**.
 - The validator (catalogue ids, token parsing, untokenised-notation detection, no evaluation numbers), retry-then-fallback, caching, the usage ledger, and settings for the Gemini key, model and level.
 - Game summary and per-move explanations at three levels. A "What is sent" preview.
+- **Narration of the Phase 4 patterns** (`PatternNarrative`) and **phrasing of the code-built training plan**: the LLM receives only patterns at Emerging or Established and candidate drills the code has already chosen, and cannot add any (coach design §11 and §12).
 
 **Tests:**
-- motif fixtures;
 - the catalogue builder;
 - the validator's reject and accept suites, including the documented-limitation tests;
 - the Gemini adapter (MSW);
@@ -312,41 +369,34 @@ Implemented on branch `phase-2` in four commits (Stages 1–4). The approved Sta
 **Exit criteria:**
 - First-try validator pass rate ≥ 95% on the golden set with the chosen Gemini model.
 - Every AI move reference shown in the UI comes from the catalogue (enforced by the validator, and covered by tests).
+- Every pattern or drill the narrative mentions is in the supplied list (enforced by the validator).
 - The by-hand **incorrect-claim rate** has been measured and recorded as the baseline for prompt work.
 - The app is fully functional without a key.
 
-### Phase 4b — Additional providers (deferred)
+### Phase 5b — Additional providers (deferred)
 - Claude and OpenAI adapters on the same `LLMProvider` contract tests, a provider picker in settings, and golden-set runs per provider.
-- **Start condition:** the Phase 4 exit criteria have held over at least 20 real reviewed games, with no prompt or schema changes needed in the last 10.
+- **Start condition:** the Phase 5 exit criteria have held over at least 20 real reviewed games, with no prompt or schema changes needed in the last 10.
 
-### Phase 5 — History, mistake library, retry
+### Phase 6 — Mistake library, retry drills, backup, dashboard → **M4**
 
 **Build**
 - A game library (list, filter, delete) that reopens reviews instantly.
-- Mistakes captured automatically. "Retry this mistake" with engine verification of alternative good answers. Spaced repetition.
+- Mistakes captured automatically. "Retry this mistake" with engine verification of alternative good answers, scheduled with spaced repetition (coach design §12).
 - A variation explorer with live evaluation from the interactive worker (F2.5).
 - Full JSON backup export/import (secrets excluded). PGN export with `[%eval]` and labels (F1.8).
-- (The `navigator.storage.persist()` request moved to Phase 2, decision D7.)
-
-**Exit criteria:**
-- After reviewing 5 games, the owner can drill their own mistakes.
-- A backup restores into a fresh browser profile.
-
-### Phase 6 — Personalisation → **M3**
-
-**Build**
-- Background batch analysis ("analyse my last 50 games", Quick preset by default, pausable).
-- `core/stats` aggregation, evidence-gated `PatternClaim`s, and the "analyse N more games" messaging.
-- A dashboard (Recharts):
+- A dashboard (Recharts), built on the games analysed in Phase 4:
   - accuracy over time and by time class;
   - an openings table;
   - phase accuracy;
   - blunder rate;
   - time-trouble mistakes.
-- Pattern narrative and training plan (Gemini, validated against the candidate drills). Lichess themed-puzzle links.
-- P2 motifs (back rank, pin/skewer, promotion, king safety), only if Phase 4 data shows they are needed.
+- The remaining motifs (back rank, pin/skewer, promotion, and the pawn-shield part of king safety), only if Phase 4 data shows they are needed.
+- (The `navigator.storage.persist()` request moved to Phase 2, decision D7.)
 
-**Exit criteria:** with 25 or more analysed games, at least one Established claim, if one exists, is shown with clickable evidence. No claims are shown below the thresholds.
+**Exit criteria:**
+- After reviewing 5 games, the owner can drill their own mistakes, and a wrong answer comes back sooner than a right one.
+- A backup restores into a fresh browser profile.
+- The dashboard shows only what the stored analyses support, and says how many games it is based on.
 
 ## 4. Complexity assessment
 
@@ -357,13 +407,13 @@ Sizes assume one experienced TypeScript developer working full days. With AI-ass
 | 1 Foundation + import | M | 3–5 days | PGN edge cases; responsive three-column layout; the acceptance suite |
 | 2 Engine | M–L | 4–6 days | Worker lifecycle, cancellation races, determinism, benchmarking |
 | 3 Review | L | 5–8 days | Perspective correctness; exact Lichess compatibility; Great/Brilliant rules and their fixtures |
-| 4 AI coach (Gemini) | L | 5–8 days | Motif detectors (SEE, forks); the catalogue and validator; prompt iteration |
-| 4b Claude + OpenAI | S | 1–2 days | Vendor structured-output differences |
-| 5 Learning | M | 4–6 days | Retry verification with the engine; the variation explorer; backup/migrations |
-| 6 Personalisation | XL | 8–12 days | Statistics gating, batch-analysis UX, dashboard, training-plan grounding |
-| **Total** | | **≈ 30–47 days** | |
+| 4 Mistake patterns and practice | L–XL | 8–12 days | Motif detectors (SEE, forks, static threat detection) and their fixtures; batch analysis; statistics gating; the owner's precision review on real games |
+| 5 AI coach (Gemini) | L | 5–7 days | The catalogue and validator; prompt iteration; pattern narration |
+| 5b Claude + OpenAI | S | 1–2 days | Vendor structured-output differences |
+| 6 Library, retry, backup, dashboard | L | 7–10 days | Retry verification with the engine; spaced repetition; the variation explorer; backup/migrations; the dashboard |
+| **Total** | | **≈ 33–50 days** | |
 
-M1 (a usable free reviewer) is about 12–19 days in.
+M1 (a usable free reviewer) is about 12–19 days in, and M2 (patterns and practice) about 20–31 days in. The Phase 4 to 6 figures are the author's estimates made on 2026-12-26 and have not been measured.
 
 ## 5. Risk register
 
@@ -373,17 +423,21 @@ M1 (a usable free reviewer) is about 12–19 days in.
 | R2 | **The LLM makes plausible but false claims** about valid catalogue moves (e.g. "Ng5 attacks your queen" when it doesn't). Syntactic validation can't detect this (AI_COACH_DESIGN §7.3). | High | High | Motif evidence in the facts; prompt restricts reasoning to the supplied facts; low temperature; clickable move chips; AI text labelled as an interpretation; template fallback; a by-hand incorrect-claim rate tracked per prompt version |
 | R3 | **Brilliant/Great feel wrong** compared with what users expect | High | Medium | Experimental flags; conservative rules; omit when unsure; tune with the owner's feedback |
 | R4 | Engine too slow or memory-heavy on weaker machines, especially with the full net | Medium | Medium | Lite build by default; configurable worker count; node budgets from benchmarks |
-| R5 | **Motif detection scope creep** (pins, skewers, positional themes) | High | Medium | A fixed P1 motif list; add more only when data shows a need |
+| R5 | **Motif detection scope creep** (pins, skewers, positional themes) | High | Medium | A fixed Phase 4 motif list (coach design §4); add more only when data shows a need |
 | R6 | Users compare our accuracy with Chess.com's and lose trust | High | Low–Medium | The compatibility statement in the About panel; optional side-by-side "Reported by Chess.com"; formulas are never tuned towards Chess.com |
 | R7 | Chess.com API changes, rate limits or blocking | Low | Medium | Serial queue + caching; PGN fallback always available |
 | R8 | Browser data eviction loses history | Low | High | `storage.persist()`; JSON backup; reminder after N games without a backup |
 | R9 | LLM vendor API churn (model IDs, structured-output formats, CORS policy) | Medium | Low | Thin adapter; model IDs in config; the template fallback means nothing breaks hard |
 | R10 | **GPL-3.0 obligations** if the app is shared | Low (personal use) | High (if distributed) | Decide the project licence before any distribution (U1) |
-| R11 | Phase 6 never feels useful because too few games are analysed | Medium | Medium | Batch "analyse my last 50" at the Quick preset; clear progress toward the thresholds |
+| R11 | The patterns (Phase 4) never feel useful because too few games are analysed | Medium | Medium | Batch "analyse my last 50" at the Quick preset; clear progress toward the thresholds |
 | R12 | Toolchain drift: the TypeScript 7 / typescript-eslint gap, and Node 24 entering its final maintenance year in 2027 | Medium | Low | Exact lockfile; pinned TS 6.0; Node 26 re-evaluation after M2 (architecture D0) |
 | R13 | Lichess changes its accuracy code later | Low | Low | Our compatibility claim is tied to the source revision read on 2026-11-03. The constants are frozen in `LICHESS_ACCURACY_V1`. |
 | R14 | **Playwright's Firefox won't start on the owner's machine.** Windows build 26300 reports a side-by-side error: the `mozglue` assembly can't be bound, even after a clean reinstall. Chromium works. | Certain (on this machine) | Medium | Phase 1 E2E is verified in Chromium only, and Firefox is recorded as BLOCKED — ENVIRONMENT. Decided (U13): run the Firefox project on another machine or in CI (follow-up F1). WebKit is not a substitute. Retry locally after Windows or Playwright updates. Phase 2: `.github/workflows/ci.yml` runs Firefox on Ubuntu and Windows in GitHub Actions. On the first run Firefox/Windows passed, and Firefox/Ubuntu found an import-then-reload bug, since fixed. **Mitigated 2026-11-11:** Firefox passes in CI on both systems (F1 closed). The local launch failure itself remains. |
 | R15 | **Memory on low-RAM devices**: each engine uses about 145–173 MB (BENCHMARKS §2.5), so the default 4 engines take about 0.6 GB | Medium | Medium | The engine count is user-configurable (1–4). Possible later improvement: cap "auto" by `navigator.deviceMemory` (Chromium only). |
+| R16 | **Detector precision.** SEE is static and Quick searches are shallow, so a detector can tag a move that was not really that mistake (a search horizon problem, as in the 1.1.0 mate-rule finding) | Medium | High (a wrong claim about the owner's play) | The cost rule; the engine's own line must confirm each tag; no tag without its inputs; the owner judges 10 tags per detector on their own games, and a detector below 8 of 10 is hidden until fixed |
+| R17 | **Batch analysis load**: 50 to 200 games keep 1 to 4 engines busy for minutes (heat, memory) and fill browser storage (roughly 100 to 250 KB per stored analysis or review) | Medium | Medium | Quick by default; the engine count is user-configurable; batch jobs run at the pool's lowest priority so a game the owner opens is served first; sequential games; pausable |
+| R18 | **Small-sample statistics** read as facts | High | Medium | The evidence gates (coach design §11) with the clarifications of 2026-12-26; nothing shown below them; ranking by Win% lost; filters re-run the gates on the filtered games |
+| R19 | **Double counting** a move's lost Win% across overlapping patterns | Medium | Medium | One tactical tag per move; context tags are shown as overlapping; the uncovered share of lost Win% is shown |
 
 ## 6. Unresolved decisions
 
@@ -391,18 +445,20 @@ M1 (a usable free reviewer) is about 12–19 days in.
 |---|---|---|---|---|
 | U1 | Project licence | Private / GPL-3.0 | GPL-3.0 if it is ever shared; stays private otherwise | Before any distribution |
 | U2 | Blunder threshold | 20 Win% (our default) / 15 (Lichess) | **Decided 2026-12-04: stays at 20** (Phase 3 Stage 3, S2) | Resolved |
-| U3 | Rating-aware Win% curve | No / later | Later (needs calibration data; it would be a separate, clearly non-Lichess mode) | Post-M3 |
+| U3 | Rating-aware Win% curve | No / later | Later (needs calibration data; it would be a separate, clearly non-Lichess mode) | Post-M4 |
 | U4 | ~~Engine build for the Deep preset~~ **Decided 2026-11-11: lite only.** The full build is not added (BENCHMARKS §3). Revisit only if Phase 3 classification shows instability that a stronger network would fix. | — | — | Resolved |
-| U5 | API key storage | Memory only / remember in IndexedDB / local proxy | Memory by default + opt-in remember | Phase 4 |
+| U5 | API key storage | Memory only / remember in IndexedDB / local proxy | Memory by default + opt-in remember | Phase 5 |
 | U6 | Show Chess.com-reported accuracy next to ours | Yes / No | Yes, opt-in, clearly labelled | Phase 3 |
-| U7 | Default Gemini model | Current Flash-tier / Pro-tier | Flash-tier (free tier), after checking current limits and IDs | Phase 4 |
-| U8 | Send player names to the LLM | Off / On | Off by default | Phase 4 |
+| U7 | Default Gemini model | Current Flash-tier / Pro-tier | Flash-tier (free tier), after checking current limits and IDs | Phase 5 |
+| U8 | Send player names to the LLM | Off / On | Off by default | Phase 5 |
 | U9 | Package manager | npm / pnpm | npm (installed with Node) | Phase 1 |
-| U10 | Desktop wrapper | None / Tauri | None for now; revisit if key security matters | Post-M2 |
+| U10 | Desktop wrapper | None / Tauri | None for now; revisit if key security matters | Post-M3 |
 | U11 | Chess.com username(s) to configure as "me" | — | **Provided by the owner on 2026-11-13** and used for F2 (not recorded here because the repository is public). The owner sets it as "me" in the app's preferences. | Phase 1 follow-up |
 | U12 | Move to Node 26 LTS | Now / after M2 | After M2, or Q2 2027 | Post-M2 |
 | U13 | ~~Second E2E browser, given R14~~ **Decided 2026-11-03:** run Firefox on another machine or in CI (F1). WebKit is not a replacement. | — | — | Resolved |
 
 ## 7. Immediate next step
 
-Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). Phase 3 Stage 3 is done: the acceptance record (§ Phase 3) has 26 of 27 items PASS and 1 PENDING (the owner's review of the phase fixtures). Phase 3 was merged into `main` on 2026-12-07 (`25abc91`), with item 7 (the owner's review of the phase fixtures) still PENDING. **Next: polish round 3.1 (small fixes found in testing), then Phase 4. On 2026-12-26 the owner changed the plan: Phase 4 becomes mistake patterns and practice (no AI), and the AI coach moves to Phase 5. The specs are updated before any Phase 4 code.**
+Phases 1 to 3 are accepted and merged into `main`. Phase 1: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2: 16 of 16 items PASS, merged on 2026-11-11. Phase 3: 26 of 27 items PASS, merged on 2026-12-07 (`25abc91`), with **item 7 (the owner's review of the five phase-boundary fixtures, O2) still PENDING**. Polish round 3.1 was merged on 2026-12-26 as `1afcaaf`.
+
+On 2026-12-26 the owner changed the plan (§1.1). **Now: Phase 4, mistake patterns and practice (no AI), on branch `phase-4`.** Stage 2 (these spec updates) is followed by Stage 3, the detectors in `core/motifs` wired into review derivation (methodology 1.2.0, labels unchanged), which ends at a checkpoint for the owner. Batch analysis, statistics and the UI follow (Stages 4 and 5), then the validation on the owner's last 50 games, with the owner's precision review of the detectors (Stage 6). Merging `phase-4` into `main` needs the owner's approval.
