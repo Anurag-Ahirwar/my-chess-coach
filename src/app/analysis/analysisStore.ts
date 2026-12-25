@@ -58,7 +58,8 @@ function getController(set: (view: AnalysisView) => void): AnalysisController {
         gameId: state.gameId,
         preset: active.preset,
         analysisId: state.analysisId,
-        status: state.status,
+        // Nothing was stored by the other tab: nothing to show but the controls.
+        status: state.status === "saved" && !state.analysis ? "none" : state.status,
         analysis: state.analysis,
         reused: state.reused,
         ...(state.error ? { error: state.error } : {}),

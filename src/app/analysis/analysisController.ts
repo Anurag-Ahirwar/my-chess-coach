@@ -1,11 +1,21 @@
-import { analysisId, LITE_SINGLE_ENGINE, mergeAnalyses, settingsHash, type RawAnalysis } from "@/core/engine/analysis";
+import { analysisId, isAnalysisComplete, LITE_SINGLE_ENGINE, mergeAnalyses, settingsHash, type RawAnalysis } from "@/core/engine/analysis";
 import type { AnalysisSettings } from "@/core/engine/types";
 import type { GameRecord } from "@/core/game/types";
 import type { AnalysisRepository } from "@/infra/storage/repositories";
 import { STORAGE_WAIT_MS, isSlowStorage, withinStorageWait } from "../storage";
 import { analyzeGame, type AnalysisRun, type PositionSearcher } from "./analyzeGame";
 
-export type AnalysisJobStatus = "pending" | "running" | "completed" | "incomplete" | "cancelled" | "failed";
+export type AnalysisJobStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "incomplete"
+  | "cancelled"
+  | "failed"
+  /** Another tab of this browser is analysing this game; this tab shows the result when it ends. */
+  | "elsewhere"
+  /** What storage holds, shown after the other tab's analysis ended. */
+  | "saved";
 
 export interface AnalysisJobState {
   analysisId: string;
@@ -21,10 +31,15 @@ export interface AnalysisJobState {
   late?: boolean;
 }
 
-/** The subset of the Web Locks API used here (navigator.locks). */
+/**
+ * The subset of the Web Locks API used here (navigator.locks): take the lock if it is free
+ * (`ifAvailable`), or wait until it is (`signal` ends the wait).
+ */
 export interface LockManagerLike {
-  request<T>(name: string, options: { ifAvailable: true }, callback: (lock: unknown) => Promise<T>): Promise<T>;
+  request<T>(name: string, options: { ifAvailable: true } | { signal?: AbortSignal }, callback: (lock: unknown) => Promise<T>): Promise<T>;
 }
+
+const lockName = (analysisId: string) => `chess-coach:analysis:${analysisId}`;
 
 export interface AnalysisControllerDeps {
   searcher: () => PositionSearcher;
@@ -76,9 +91,7 @@ export class AnalysisController {
     const run = async (): Promise<AnalysisJobState> => this.run(game, settings, base, controller.signal);
     const locks = this.deps.locks;
     const done = locks
-      ? locks.request(`chess-coach:analysis:${id}`, { ifAvailable: true }, (lock) =>
-          lock ? run() : Promise.resolve(this.emit({ ...base, status: "failed", error: "This game is already being analysed in another tab." })),
-        )
+      ? locks.request(lockName(id), { ifAvailable: true }, (lock) => (lock ? run() : this.waitForOtherTab(locks, base, controller.signal)))
       : run();
     this.current = { id, controller, done };
     try {
@@ -86,6 +99,34 @@ export class AnalysisController {
     } finally {
       if (this.current?.controller === controller) this.current = undefined;
     }
+  }
+
+  /**
+   * Another tab holds this analysis' lock: say so, wait until it lets go (no polling; the browser
+   * wakes us), then show what it left in storage. One tab analyses a game at a time; this tab never
+   * reports a failure for it. A restart or Stop ends the wait.
+   */
+  private async waitForOtherTab(locks: LockManagerLike, base: AnalysisJobState, signal: AbortSignal): Promise<AnalysisJobState> {
+    this.emit({ ...base, status: "elsewhere" });
+    try {
+      await locks.request(lockName(base.analysisId), { signal }, () => Promise.resolve());
+    } catch (error) {
+      if (signal.aborted) return this.emit({ ...base, status: "cancelled" });
+      throw error;
+    }
+    let stored: RawAnalysis | undefined;
+    try {
+      stored = await (await this.deps.analyses()).get(base.analysisId);
+    } catch (error) {
+      this.deps.onStorageError?.(error);
+    }
+    return this.emit({
+      ...base,
+      status: "saved",
+      ...(stored ? { analysis: stored } : {}),
+      reused: stored !== undefined && isAnalysisComplete(stored),
+      late: true,
+    });
   }
 
   /** Stops the running analysis. Positions already analysed stay saved; it resumes on the next start. */
