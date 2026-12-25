@@ -10,7 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env["CI"],
   retries: 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  // In CI the "github" reporter also writes each failure as an annotation, which can be read without signing in.
+  reporter: process.env["CI"] ? [["list"], ["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
