@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main, phase-2, phase-3]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
