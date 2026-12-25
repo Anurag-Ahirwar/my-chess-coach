@@ -99,3 +99,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function formatMonth(year: number, month: number): string {
   return `${MONTHS[month - 1] ?? month} ${year}`;
 }
+
+/** The move a review link asks for (?move=N): a whole number from 0 to the last move, else the start position. */
+export function startPly(param: string | null, lastPly: number): number {
+  if (param === null || !/^\d+$/.test(param)) return 0;
+  return Math.min(lastPly, Number(param));
+}

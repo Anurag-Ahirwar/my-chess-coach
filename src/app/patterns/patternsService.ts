@@ -18,6 +18,8 @@ export interface LoadedStats {
   notMatched: number;
   /** Games of the owner without a complete analysis (left out until they are analysed). */
   notAnalysed: number;
+  /** The preset of the analysis each game's review comes from, so a link can open the review that was counted. */
+  presets: Record<string, string>;
 }
 
 const timeClassOf = (game: StatsGame["game"]): string => (game.source.kind === "chesscom" ? (game.source.timeClass ?? "other") : "other");
@@ -39,6 +41,7 @@ export async function loadStatsGames(
   const games: StatsGame[] = [];
   let notMatched = 0;
   let notAnalysed = 0;
+  const presets: Record<string, string> = {};
   for (const game of stored) {
     options.signal?.throwIfAborted();
     const owner = resolveUserColor(game, username);
@@ -53,9 +56,10 @@ export async function loadStatsGames(
     }
     const { review } = await loadReview(game, raw, { reviews: () => Promise.resolve(repos.reviews), deriver, ...(options.onStorageError ? { onStorageError: options.onStorageError } : {}) }, options.signal);
     games.push({ game, review, owner, timeClass: timeClassOf(game) });
+    presets[game.id] = raw.settings.preset;
     await yieldToMain();
   }
-  return { games, notMatched, notAnalysed };
+  return { games, notMatched, notAnalysed, presets };
 }
 
 export interface PatternsView {

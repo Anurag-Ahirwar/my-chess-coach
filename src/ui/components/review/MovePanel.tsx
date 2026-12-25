@@ -2,6 +2,7 @@ import type { GameRecord } from "@/core/game/types";
 import type { GameReview } from "@/core/review";
 import { formatScore } from "@/ui/format";
 import { displayLabel, formatWin, numberedLine, reasonTexts } from "@/ui/review/presentation";
+import { MOTIF_INFO, motifText } from "@/ui/review/motifs";
 import { LabelChip } from "./LabelChip";
 
 /**
@@ -104,6 +105,19 @@ export function MovePanel({ game, review, ply, showExperimental }: { game: GameR
           </>
         )}
       </dl>
+      {move.motifs.length > 0 && (
+        <ul className="flex flex-col gap-1" aria-label="Patterns on this move" data-testid="move-motifs">
+          {move.motifs.map((tag) => (
+            <li key={tag.id} className="rounded-md border border-border bg-surface-2 px-2 py-1">
+              <span className="font-medium">{MOTIF_INFO[tag.id]?.name ?? tag.id}</span>
+              <span className="text-muted"> — {motifText(tag)}</span>
+              {tag.evidence.line && tag.evidence.line.length > 0 && (
+                <span className="block font-mono text-xs text-muted">Line: {tag.evidence.line.join(" ")}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {reasons.length > 0 && (
         <ul className="list-disc pl-5 text-muted" aria-label="Why this label">
           {reasons.map((reason) => (

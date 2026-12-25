@@ -1,4 +1,4 @@
-import type { Color, Fen, San } from "../chess/types";
+import type { Color, Fen, San, Uci } from "../chess/types";
 import type { MotifId } from "../motifs";
 import type { PatternClaim, StatsGame } from "./report";
 
@@ -18,6 +18,7 @@ export interface OwnPosition {
   playedSan: San;
   /** The engine's best move there, when it is stored. */
   bestSan?: San;
+  bestUci?: Uci;
   bestLineSan: San[];
   winLoss: number;
 }
@@ -88,7 +89,7 @@ export function buildPractice(claims: readonly PatternClaim[], games: readonly S
         fen,
         color: move.color,
         playedSan: move.san,
-        ...(move.bestMove ? { bestSan: move.bestMove.san } : {}),
+        ...(move.bestMove ? { bestSan: move.bestMove.san, bestUci: move.bestMove.uci } : {}),
         bestLineSan: move.bestLineSan,
         winLoss: move.winLoss ?? 0,
       });

@@ -24,7 +24,7 @@ import { NavControls } from "../components/review/NavControls";
 import { ReviewBoard, type BoardArrow } from "../components/review/ReviewBoard";
 import { useMoveKeys } from "../hooks/useMoveKeys";
 import { LABEL_INFO, displayLabel, formatWin } from "../review/presentation";
-import { gameFileName } from "../format";
+import { gameFileName, startPly } from "../format";
 
 export function ReviewPage() {
   const { gameId = "" } = useParams();
@@ -77,7 +77,13 @@ function Review({ game }: { game: GameRecord }) {
   const liveReview = useReview((state) => state.review);
   useEffect(() => startReviewSync(), []);
   const lastPly = game.plies.length;
-  const [ply, setPly] = useState(0);
+  // A link from the Patterns page opens the game at a move (?move=N, E4) and with the analysis it counted (?preset=).
+  const [ply, setPly] = useState(() => startPly(searchParams.get("move"), lastPly));
+  const updatePrefs = usePreferences((state) => state.update);
+  const presetParam = searchParams.get("preset");
+  useEffect(() => {
+    if (presetParam === "quick" || presetParam === "standard" || presetParam === "deep") updatePrefs({ analysisPreset: presetParam });
+  }, [presetParam, updatePrefs]);
   const [flipped, setFlipped] = useState(false);
 
   const go = useCallback((target: number) => setPly(Math.max(0, Math.min(lastPly, target))), [lastPly]);
