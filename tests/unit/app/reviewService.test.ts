@@ -50,8 +50,9 @@ describe("Dexie schema v2 (docs/DATA_MODELS.md §11)", () => {
 
     const v2 = new AppDatabase(name, { indexedDB, IDBKeyRange });
     await v2.open();
-    expect(v2.verno).toBe(2);
-    expect(v2.tables.map((t) => t.name).sort()).toEqual(["games", "httpCache", "rawAnalyses", "reviews"]);
+    // Phase 5 added version 3 (explanations, usage); a v1 database still opens intact and gets every newer table.
+    expect(v2.verno).toBe(3);
+    expect(v2.tables.map((t) => t.name).sort()).toEqual(["explanations", "games", "httpCache", "rawAnalyses", "reviews", "usage"]);
     const r = repos(v2);
     expect(await r.games.get(game.id)).toEqual(stored);
     expect(await r.analyses.get(raw.id)).toEqual(raw);

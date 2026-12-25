@@ -1,9 +1,9 @@
 import { mergeAnalyses, type RawAnalysis } from "@/core/engine/analysis";
 import type { GameRecord, StoredGame } from "@/core/game/types";
 import type { PastMonthCache } from "@/infra/chesscom";
-import type { AppDatabase, ReviewRecord } from "./db";
+import type { AppDatabase, ExplanationRecord, ReviewRecord, UsageRecord } from "./db";
 import { StorageError, classifyStorageError, type StorageProblemKind } from "./errors";
-import { HttpCacheEntrySchema, RawAnalysisSchema, ReviewRecordSchema, StoredGameSchema } from "./schemas";
+import { ExplanationRecordSchema, HttpCacheEntrySchema, RawAnalysisSchema, ReviewRecordSchema, StoredGameSchema, UsageRecordSchema } from "./schemas";
 
 export interface GameRepository {
   /** Saves a game by id: a re-import updates it (keeping createdAt), never duplicates it. */
@@ -31,11 +31,27 @@ export interface ReviewRepository {
   listForGame(gameId: string): Promise<ReviewRecord[]>;
 }
 
+/** The coach's cached texts (derived data: an unreadable one is reported and asked for again). */
+export interface ExplanationRepository {
+  get(id: string): Promise<ExplanationRecord | undefined>;
+  put(record: ExplanationRecord): Promise<void>;
+  listForGame(gameId: string): Promise<ExplanationRecord[]>;
+}
+
+/** The usage ledger: tokens per call, kept so the settings can show a running total. */
+export interface UsageRepository {
+  add(record: UsageRecord): Promise<void>;
+  /** Records since the given time, oldest first. */
+  since(at: number): Promise<UsageRecord[]>;
+}
+
 export interface Repositories {
   games: GameRepository;
   analyses: AnalysisRepository;
   pastMonths: PastMonthCache;
   reviews: ReviewRepository;
+  explanations: ExplanationRepository;
+  usage: UsageRepository;
 }
 
 /** Called for problems found while reading (e.g. an invalid record that is skipped). */
@@ -167,7 +183,48 @@ export function dexieRepositories(db: AppDatabase, report: ProblemReporter): Rep
     },
   };
 
-  return { games, analyses, pastMonths, reviews };
+  const readExplanation = (row: unknown, key: string): ExplanationRecord | undefined => {
+    const parsed = ExplanationRecordSchema.safeParse(row);
+    if (parsed.success) return parsed.data;
+    report("invalid_record", `explanations/${key}: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+    return undefined;
+  };
+  const explanations: ExplanationRepository = {
+    get: (id) =>
+      guard(async () => {
+        const row = await db.explanations.get(id);
+        return row === undefined ? undefined : readExplanation(row, id);
+      }),
+    put: (record) =>
+      guard(async () => {
+        const parsed = ExplanationRecordSchema.safeParse(record);
+        if (!parsed.success) throw new StorageError("invalid_record", `Refused to save an invalid explanation: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+        await db.explanations.put(record);
+      }),
+    listForGame: (gameId) =>
+      guard(async () => {
+        const rows = await db.explanations.where("gameId").equals(gameId).toArray();
+        return rows.flatMap((row) => readExplanation(row, row.id) ?? []);
+      }),
+  };
+  const usage: UsageRepository = {
+    add: (record) =>
+      guard(async () => {
+        const parsed = UsageRecordSchema.safeParse(record);
+        if (!parsed.success) throw new StorageError("invalid_record", `Refused to save an invalid usage record: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+        await db.usage.put(record);
+      }),
+    since: (at) =>
+      guard(async () => {
+        const rows = await db.usage.where("at").aboveOrEqual(at).toArray();
+        return rows.flatMap((row) => {
+          const parsed = UsageRecordSchema.safeParse(row);
+          return parsed.success ? [parsed.data] : [];
+        });
+      }),
+  };
+
+  return { games, analyses, pastMonths, reviews, explanations, usage };
 }
 
 // ---------------------------------------------------------------- In memory (fallback)
@@ -178,6 +235,8 @@ export function memoryRepositories(): Repositories {
   const analysisRows = new Map<string, RawAnalysis>();
   const monthRows = new Map<string, unknown>();
   const reviewRows = new Map<string, ReviewRecord>();
+  const explanationRows = new Map<string, ExplanationRecord>();
+  const usageRows: UsageRecord[] = [];
   const reviewKey = (rawAnalysisId: string, methodologyVersion: string) => JSON.stringify([rawAnalysisId, methodologyVersion]);
   const copy = <T>(value: T): T => structuredClone(value);
 
@@ -213,6 +272,25 @@ export function memoryRepositories(): Repositories {
         return Promise.resolve();
       },
       listForGame: (gameId) => Promise.resolve([...reviewRows.values()].filter((r) => r.gameId === gameId).map(copy)),
+    },
+    explanations: {
+      get: (id) => Promise.resolve(explanationRows.has(id) ? copy(explanationRows.get(id)!) : undefined),
+      put: (record) => {
+        const parsed = ExplanationRecordSchema.safeParse(record);
+        if (!parsed.success) return Promise.reject(new StorageError("invalid_record", `Refused to save an invalid explanation: ${parsed.error.issues[0]?.message ?? "invalid"}`));
+        explanationRows.set(record.id, copy(record));
+        return Promise.resolve();
+      },
+      listForGame: (gameId) => Promise.resolve([...explanationRows.values()].filter((r) => r.gameId === gameId).map(copy)),
+    },
+    usage: {
+      add: (record) => {
+        const parsed = UsageRecordSchema.safeParse(record);
+        if (!parsed.success) return Promise.reject(new StorageError("invalid_record", `Refused to save an invalid usage record: ${parsed.error.issues[0]?.message ?? "invalid"}`));
+        usageRows.push(copy(record));
+        return Promise.resolve();
+      },
+      since: (at) => Promise.resolve(usageRows.filter((r) => r.at >= at).map(copy).sort((a, b) => a.at - b.at)),
     },
     pastMonths: {
       get: (url) => Promise.resolve(monthRows.get(url)),

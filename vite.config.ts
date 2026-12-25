@@ -14,7 +14,7 @@ import { PINNED, buildOpeningIndex, readDataset } from "./scripts/build-openings
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "connect-src 'self' https://api.chess.com",
+  "connect-src 'self' https://api.chess.com https://generativelanguage.googleapis.com",
   "img-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' 'wasm-unsafe-eval'",

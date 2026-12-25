@@ -9,6 +9,9 @@ import { resolveUserColor } from "@/core/game/record";
 import type { GameRecord } from "@/core/game/types";
 import type { GameReview } from "@/core/review";
 import { exportPgn } from "@/core/pgn";
+import type { CatalogueView } from "@/core/coach/types";
+import { CoachPanel } from "../components/coach/CoachPanel";
+import { CoachSummary } from "../components/coach/CoachSummary";
 import { Button, Card } from "../components/primitives";
 import { AboutAnalysis } from "../components/review/AboutAnalysis";
 import { AnalysisControls } from "../components/review/AnalysisControls";
@@ -85,6 +88,10 @@ function Review({ game }: { game: GameRecord }) {
     if (presetParam === "quick" || presetParam === "standard" || presetParam === "deep") updatePrefs({ analysisPreset: presetParam });
   }, [presetParam, updatePrefs]);
   const [flipped, setFlipped] = useState(false);
+  // A move from a coach text shown on the board in place of the game position; any navigation clears it.
+  const [shown, setShown] = useState<{ ply: number; view: CatalogueView } | undefined>(undefined);
+  const shownMove = shown?.ply === ply ? shown.view : undefined;
+  const setShownMove = useCallback((view: CatalogueView | undefined) => setShown(view ? { ply, view } : undefined), [ply]);
 
   const go = useCallback((target: number) => setPly(Math.max(0, Math.min(lastPly, target))), [lastPly]);
   const handlers = useMemo(
@@ -103,7 +110,7 @@ function Review({ game }: { game: GameRecord }) {
   const orientation = flipped ? (baseOrientation === "white" ? "black" : "white") : baseOrientation;
 
   const current = ply === 0 ? undefined : game.plies[ply - 1];
-  const fen = current?.fenAfter ?? game.startFen;
+  const fen = shownMove?.fenAfter ?? current?.fenAfter ?? game.startFen;
 
   // The review of the analysis the controls show (same game and preset), if there is one.
   // A new review is rendered in the background (React time-slices deferred renders), so a long
@@ -116,14 +123,16 @@ function Review({ game }: { game: GameRecord }) {
   const score = review ? (ply === 0 ? review.moves[0]?.scoreBefore : move?.scoreAfter) : undefined;
   // At the position after a move: the played move, and the engine's best move instead of it.
   const arrows = useMemo<BoardArrow[]>(() => {
-    if (!current || !move) return [];
+    if (shownMove || !current || !move) return [];
     const list: BoardArrow[] = [{ uci: current.uci, kind: "played" }];
     if (move.bestMove && move.bestMove.uci !== current.uci) list.push({ uci: move.bestMove.uci, kind: "best" });
     return list;
-  }, [current, move]);
-  const badgeSquare = current ? parseUci(current.uci)?.to : undefined;
+  }, [current, move, shownMove]);
+  const badgeSquare = current && !shownMove ? parseUci(current.uci)?.to : undefined;
   const badge = useMemo(() => (badgeSquare && shownLabel ? { square: badgeSquare, label: shownLabel } : undefined), [badgeSquare, shownLabel]);
-  const positionLabel = current
+  const positionLabel = shownMove
+    ? `The engine's line: ${shownMove.label}`
+    : current
     ? `Position after ${moveLabel(game, ply)} ${current.san}${shownLabel ? ` — ${LABEL_INFO[shownLabel].name}` : ""}`
     : "Start position";
   const describe = (k: number) => {
@@ -148,10 +157,16 @@ function Review({ game }: { game: GameRecord }) {
                 label={positionLabel}
                 arrows={arrows}
                 badge={badge}
-                {...(current ? { lastMove: current.uci } : {})}
+                {...(shownMove ? { lastMove: shownMove.uci } : current ? { lastMove: current.uci } : {})}
               />
             </div>
           </div>
+          {shownMove && (
+            <p className="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="shown-move">
+              Showing the engine's line: <strong className="font-mono">{shownMove.label}</strong>
+              <Button onClick={() => setShownMove(undefined)}>Back to the game</Button>
+            </p>
+          )}
           <NavControls currentPly={ply} lastPly={lastPly} onGo={go} onFlip={() => setFlipped((f) => !f)} />
           {review && <EvalGraph series={review.winSeries} labels={labels ?? []} ply={ply} onSelect={go} describe={describe} />}
           <p className="sr-only" aria-live="polite">
@@ -166,6 +181,11 @@ function Review({ game }: { game: GameRecord }) {
               <MovePanel game={game} review={review} ply={ply} showExperimental={showExperimental} />
             </div>
           )}
+          {review && ply > 0 && (
+            <div className="mt-4 border-t border-border pt-3">
+              <CoachPanel game={game} review={review} ply={ply} username={username} onShow={setShownMove} />
+            </div>
+          )}
           <PositionTools game={game} fen={fen} />
         </Card>
 
@@ -175,6 +195,7 @@ function Review({ game }: { game: GameRecord }) {
           <Card title="Display">
             <DisplayOptions />
           </Card>
+          {review && <CoachSummary game={game} review={review} username={username} onSelectPly={go} onShow={setShownMove} />}
           {debug && <AnalysisDebugPanel game={game} ply={ply} onSelect={go} />}
           {game.warnings.length > 0 && (
             <Card title="PGN notes">

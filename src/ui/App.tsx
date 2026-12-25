@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from "react-router";
 import { AboutPage } from "./pages/AboutPage";
+import { CoachPage } from "./pages/CoachPage";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PatternsPage } from "./pages/PatternsPage";
@@ -28,6 +29,9 @@ export function App() {
             <Link to="/patterns" className="text-sm text-accent underline">
               Patterns
             </Link>
+            <Link to="/coach" className="text-sm text-accent underline">
+              Coach
+            </Link>
             <Link to="/about" className="text-sm text-accent underline">
               About
             </Link>
@@ -41,6 +45,7 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/review/:gameId" element={<ReviewPage />} />
           <Route path="/patterns" element={<PatternsPage />} />
+          <Route path="/coach" element={<CoachPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

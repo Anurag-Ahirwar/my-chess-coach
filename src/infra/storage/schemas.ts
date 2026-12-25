@@ -220,6 +220,34 @@ export const ReviewRecordSchema = z
   .refine((r) => r.review.gameId === r.gameId && r.review.configHash === r.configHash, "record fields must match the review")
   .refine((r) => r.review.moves.length + 1 === r.review.winSeries.length, "one Win% per position");
 
+const TASKS = ["explain_move", "summarize_game", "describe_patterns", "training_plan"] as const;
+
+export const ExplanationRecordSchema = z.object({
+  id: z.string().min(1),
+  gameId: z.string(),
+  task: z.enum(TASKS),
+  provider: z.string().min(1),
+  model: z.string().min(1),
+  level: z.string().min(1),
+  promptVersion: z.string().min(1),
+  createdAt: z.number(),
+  value: z.unknown(),
+  usage: z.object({ inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative() }),
+  schemaVersion: z.literal(1),
+});
+
+export const UsageRecordSchema = z.object({
+  id: z.string().min(1),
+  at: z.number(),
+  provider: z.string().min(1),
+  model: z.string().min(1),
+  task: z.enum(TASKS),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  ok: z.boolean(),
+  schemaVersion: z.literal(1),
+});
+
 export const HttpCacheEntrySchema = z.object({
   url: z.string().url(),
   fetchedAt: z.number(),

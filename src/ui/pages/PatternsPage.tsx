@@ -5,6 +5,7 @@ import { buildPatternsView } from "@/app/patterns/patternsService";
 import { usePatterns } from "@/app/patterns/patternsStore";
 import { usePreferences } from "@/app/prefs";
 import type { PatternClaim } from "@/core/stats";
+import { CoachPatterns } from "../components/coach/CoachPatterns";
 import { BatchControl } from "../components/patterns/BatchControl";
 import { PracticeSection, reviewLink } from "../components/patterns/PracticeSection";
 import { Button, Card, ErrorMessage } from "../components/primitives";
@@ -164,9 +165,10 @@ function Claims({ view, presets }: { view: NonNullable<ReturnType<typeof buildPa
   const coveredPct = report.totalWinPctLost > 0 ? Math.max(0, 1 - report.uncoveredWinPctLost / report.totalWinPctLost) : 0;
   return (
     <>
+      <CoachPatterns report={report} practice={practice} />
       <ol className="flex flex-col gap-4" data-testid="claims">
         {report.claims.map((claim, index) => (
-          <li key={claim.motif}>
+          <li key={claim.motif} id={`claim-${claim.motif}`}>
             <ClaimCard claim={claim} rank={index + 1} presets={presets} plan={practice.find((p) => p.motif === claim.motif)} />
           </li>
         ))}
