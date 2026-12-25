@@ -96,6 +96,45 @@ test("the patterns page fits a phone", async ({ page }) => {
   await setUsername(page, "Hikaru");
   await page.goto("/patterns");
   await expect(page.getByRole("heading", { name: "Your patterns" })).toBeVisible();
+  // A wide font stands in for the fonts of other systems (CI's Linux fonts are wider than Windows ones): no horizontal scrolling either way.
+  await page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("reading the patterns and running a batch cause no main-thread long task", { tag: "@perf" }, async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __longTasks: number[]; __recording: boolean };
+    w.__longTasks = [];
+    w.__recording = false;
+    try {
+      new PerformanceObserver((list) => {
+        if (!w.__recording) return;
+        for (const entry of list.getEntries()) w.__longTasks.push(Math.round(entry.duration));
+      }).observe({ type: "longtask", buffered: false });
+    } catch {
+      // Firefox: no Long Tasks API.
+    }
+  });
+  await setUsername(page, "Hikaru");
+  await seedTen(page);
+  const games = fixtureJson<{ games: unknown[] }>("chesscom", "api", "month-hikaru.json").games;
+  await mockChessCom(page, { archives: { hikaru: [archiveUrl("hikaru", 2026, 9)] }, months: { "hikaru/2026/09": games } });
+  const record = (on: boolean) => page.evaluate((value) => ((window as unknown as { __recording: boolean }).__recording = value), on);
+
+  // 1. Opening the page: the stored reviews are derived in a Worker, the statistics computed on the page.
+  await page.goto("/patterns");
+  await record(true);
+  await expect(page.getByTestId("games-counted")).toContainText("8 analysed games of yours", { timeout: 90_000 });
+  // 2. A batch of 2 games at Quick: the engines run in their Workers, the page only shows progress.
+  await page.getByRole("spinbutton", { name: "Games" }).fill("2");
+  await page.getByRole("button", { name: "Analyse 2 games" }).click();
+  await expect(page.getByTestId("batch-status")).toContainText("Done: 2 of 2 games are up to date", { timeout: 240_000 });
+  await record(false);
+
+  if (browserName === "chromium") {
+    const longTasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
+    expect(longTasks, `long tasks (ms): ${longTasks.join(", ")}`).toEqual([]);
+  }
 });

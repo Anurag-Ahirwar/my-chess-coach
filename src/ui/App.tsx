@@ -19,12 +19,12 @@ export function App() {
         Skip to content
       </a>
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <Link to="/" className="flex items-center gap-2 text-lg font-semibold text-text no-underline">
             <img src="/favicon.svg" alt="" width={24} height={24} />
             Chess Coach
           </Link>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Link to="/patterns" className="text-sm text-accent underline">
               Patterns
             </Link>
