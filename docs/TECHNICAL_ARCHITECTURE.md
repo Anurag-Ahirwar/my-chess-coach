@@ -247,7 +247,7 @@ Each decision lists the recommendation, the reason, the alternatives, the trade-
   - Claude: direct browser calls need the `anthropic-dangerous-direct-browser-access: true` header (the SDK option `dangerouslyAllowBrowser`).
   - OpenAI: the SDK needs `dangerouslyAllowBrowser: true`.
 - **Why:** No backend is needed for a single local user. The "dangerous" flags exist because of the risk of exposing a key on a *public* site, which doesn't apply to a local app with the user's own key.
-- **Key handling:** In memory by default. Optional "remember on this device" stores it in IndexedDB with a warning. Never logged, never in URLs, and redacted from error reports. A strict Content-Security-Policy restricts `connect-src` to the Chess.com API and the selected provider's endpoint, and there are no third-party scripts.
+- **Key handling:** In memory by default. Optional "remember in this browser" stores it in `localStorage` under its own key, with a warning on the settings page (built in Phase 5; there is no `secrets` table). Never logged, never in URLs, and redacted from error reports. A strict Content-Security-Policy restricts `connect-src` to the Chess.com API and the selected provider's endpoint, and there are no third-party scripts.
 - **Alternatives:**
   1. A small local Node proxy that reads keys from `.env`. Better key hygiene, but one more process to run.
   2. Tauri with the OS keychain.
@@ -425,10 +425,10 @@ Full design: [AI_COACH_DESIGN](AI_COACH_DESIGN.md).
 ## 10. Security and privacy
 
 - No analytics, telemetry or third-party runtime scripts. Fonts and assets are bundled.
-- CSP: `default-src 'self'; connect-src 'self' https://api.chess.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'self'`.
+- CSP: `default-src 'self'; connect-src 'self' https://api.chess.com https://generativelanguage.googleapis.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'self'`.
   - It is injected into production builds only, by a plugin in `vite.config.ts`, because the dev server's hot-reload preamble is an inline script.
   - `style-src 'unsafe-inline'` is needed for the board's inline style attributes.
-  - The selected LLM endpoint is added to `connect-src` in Phase 5.
+  - Phase 5 adds `https://generativelanguage.googleapis.com` to `connect-src` (the Gemini endpoint). The Playwright spec `coach.spec.ts` answers that origin with a fake, so the request really leaves the page under the production CSP.
   - The E2E suite runs against the production build, so it runs under this CSP.
 - API keys are redacted from every logged object, and are never put in URLs, query strings or exported backups.
 - Imported PGN text is untrusted. It is parsed only by chess.js and rendered as text, never as HTML. Comments from PGNs are never passed into LLM prompts as instructions (only as escaped data, and in practice they are dropped).

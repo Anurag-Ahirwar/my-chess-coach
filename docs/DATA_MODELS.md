@@ -452,7 +452,7 @@ interface ReviewRecord {
 | Version | Phase | Adds (draft) |
 |---|---|---|
 | 2 | 3 | `reviews: "[rawAnalysisId+methodologyVersion], gameId"` (specified above; built in Phase 3 Stage 2) |
-| 3 | 5 | `explanations: "id, gameId, [gameId+plyIndex], task"`, `usage: "++id, at, provider"`, `secrets: "id"` (the coach). **Phase 4 adds no table**: motif tags are part of the cached review and the patterns are computed on the fly (decision Q7). Only if reading and validating the reviews of 200 games takes more than 1 s is a compact derived per-game table added, with a version bump. |
+| 3 | 5 | **Built in Phase 5:** `explanations: "id, gameId, createdAt"` (the validated texts, `id` = SHA-256 of prompt version, provider, model, level, task and facts; derived data like reviews, so an unreadable row is reported and asked for again) and `usage: "id, at"` (one row per provider call: provider, model, task, token counts, ok; never text and never the key). **There is no `secrets` table**: the key is kept in memory, or, if the player opts in, in `localStorage` under its own name (decision for Phase 5: simpler than IndexedDB and equally exposed to the page; never in the preferences, a table or an export). **Phase 4 adds no table**: motif tags are part of the cached review and the patterns are computed on the fly (decision Q7). Only if reading and validating the reviews of 200 games takes more than 1 s is a compact derived per-game table added, with a version bump. |
 | 4 | 6 | `mistakes: "id, gameId, srs.dueAt, label, *motifs, archived"`, `drillAttempts: "++id, mistakeId, at"` |
 | later | 6 | `profiles: "id"` |
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.6 — **Phases 1 to 3 are accepted and merged into `main`** (Phase 3: 26 of 27 items PASS, item 7, the owner's review of the phase-boundary fixtures, still PENDING; merge commit `25abc91`, methodology 1.1.0). **Polish round 3.1** (five small fixes found in testing, and CI on every branch) is merged as `1afcaaf`. **Roadmap changed by the owner on 2026-12-26** (§1.1): Phase 4 is now mistake patterns and practice (no AI), Phase 5 the AI coach, Phase 6 the mistake library, retry drills, backup and dashboard. **Phase 4 is built** on branch `phase-4` (not merged; the owner's precision review of the detectors, item 13, is PENDING). **Phase 5 (AI coach) is in progress** on branch `phase-5`. |
+| Status | v0.6 — **Phases 1 to 3 are accepted and merged into `main`** (Phase 3: 26 of 27 items PASS, item 7, the owner's review of the phase-boundary fixtures, still PENDING; merge commit `25abc91`, methodology 1.1.0). **Polish round 3.1** (five small fixes found in testing, and CI on every branch) is merged as `1afcaaf`. **Roadmap changed by the owner on 2026-12-26** (§1.1): Phase 4 is now mistake patterns and practice (no AI), Phase 5 the AI coach, Phase 6 the mistake library, retry drills, backup and dashboard. **Phase 4 is built** on branch `phase-4` (not merged; the owner's precision review of the detectors, item 13, is PENDING). **Phase 5 (AI coach) is built** on branch `phase-5` (not merged; the live Gemini golden-set run is PENDING). |
 | Date | 2026-11-03 |
 
 ---
@@ -399,6 +399,29 @@ Decided by the owner on 2026-12-26 (§1.1). Everything here is deterministic cod
 - Every pattern or drill the narrative mentions is in the supplied list (enforced by the validator).
 - The by-hand **incorrect-claim rate** has been measured and recorded as the baseline for prompt work.
 - The app is fully functional without a key.
+
+**Phase 5 acceptance record** (built autonomously on 2026-12-26 on branch `phase-5`, which contains `phase-4`; **not merged into `main`**).
+
+| # | Definition of Done | Status | Evidence |
+|---|---|---|---|
+| 1 | The app is fully functional without a key | PASS | `coach.spec.ts` "without a key": built-in explanation, summary and patterns reading, no request to Google (a network listener asserts it); the settings say "No key is set. The app works fully without one." |
+| 2 | Every AI move reference comes from the catalogue | PASS | The validator rejects any `[[m:ID]]` not in the supplied catalogue and any move notation written as plain text; 73 validator tests plus the 10-game run (every graded move: facts, catalogue replayed legally, template passes the validator); the UI renders only catalogue ids as chips (an unknown id is shown as "…"). |
+| 3 | Every pattern or drill the narrative or plan mentions is in the supplied list | PASS | `validatePatternNarrative` / `validateTrainingPlan`; `coachService.test.ts` and `coachPatterns.test.tsx` (an invented drill id is rejected and the built-in plan stays). Only Emerging or Established patterns and code-built drills are ever supplied. |
+| 4 | Retry-then-fallback, cache, usage ledger | PASS | `coachService.test.ts` (18 tests): cache hit makes no call; a cached text the validator would now reject is not served; one corrective retry carrying the validator's errors; two failures give the template with the reason; auth, rate-limit, network, timeout and bad-request errors give the template; cancellation; storage failure never blocks; at most 2 requests at once; tokens recorded per call. |
+| 5 | Gemini adapter: request shape, key only in a header, retries, timeouts, error mapping | PASS (against a fake) | `llm.test.ts` (23 tests, fake `fetch`). **Not run against the live API**: no key was available. |
+| 6 | Privacy: no names, usernames, headers or comments sent; key never in a prompt, URL, log, export or the preferences; "What is sent" shown before the first call | PASS | `coach.test.ts` privacy snapshot; `coachUi.test.tsx` and `coach.spec.ts` assert the preview shows the exact facts and contains neither the username nor the key, that nothing is sent before the player confirms, and that the key header and body are clean. The key is kept in memory by default; "remember" uses `localStorage` under its own name. |
+| 7 | CSP lets the request out and nothing else | PASS | `connect-src` now also has `generativelanguage.googleapis.com`; `coach.spec.ts` runs on the production build under that CSP. |
+| 8 | Plain language, phone width, dark mode, accessibility | PASS | `coach.spec.ts`: axe on the review with the coach and on the settings in light and dark (colour transitions turned off while measuring), 375 px with a wide font on the review and the settings. |
+| 9 | Earlier tests, coverage, performance gates | see the final report | `npm run check`: 1230 tests, coverage 96.85% statements, 91.17% branches (core/coach 92.11%). |
+| 10 | **First-try validator pass rate ≥ 95% on the golden set with the chosen Gemini model** | **PENDING** | `npm run golden:coach` needs the owner's key (`local/gemini-key.txt`, gitignored). The harness is built and was dry-run with the built-in text standing in for the AI (35 of 35, which proves only that the harness and the validator agree). **No real AI answer has been produced or measured.** |
+| 11 | **By-hand incorrect-claim rate measured as the baseline** | **PENDING** | The golden run writes every answer to `local/validation/coach-golden.md` with ☐ correct / ☐ incorrect claim boxes. Only the owner can mark them. |
+| 12 | Phase 3 item 7 (owner's review of the phase-boundary fixtures) and Phase 4 item 13 (precision review) | PENDING | Unchanged. |
+
+**Known gaps and risks of Phase 5**
+- **The live Gemini API was not exercised.** Google's documentation now makes the Interactions API the default; the adapter uses `generateContent` (still documented) with a fallback to older field names, and the model id is editable (default `gemini-helium`). If the first real call fails, the app falls back to the built-in text and says why; the fix would be confined to `src/infra/llm/gemini.ts` and the settings.
+- The validator cannot judge whether a sentence is *true*: it checks ids, notation, numbers, roles and motifs, not chess reasoning (design §7.3). That is why the UI labels AI text as AI-worded and says it can still be wrong, and why the incorrect-claim rate is measured by hand.
+- Token prices are not known to the app; the usage estimate appears only after the player types prices.
+- Claude and OpenAI adapters (Phase 5b) are not built; the interface and the error taxonomy are provider-independent.
 
 ### Phase 5b — Additional providers (deferred)
 - Claude and OpenAI adapters on the same `LLMProvider` contract tests, a provider picker in settings, and golden-set runs per provider.
