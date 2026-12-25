@@ -170,9 +170,6 @@ function Review({ game }: { game: GameRecord }) {
             <DisplayOptions />
           </Card>
           {debug && <AnalysisDebugPanel game={game} ply={ply} onSelect={go} />}
-          <Card title="Coach">
-            <p className="text-sm text-muted">Explanations of key moments will appear here in a later phase.</p>
-          </Card>
           {game.warnings.length > 0 && (
             <Card title="PGN notes">
               <ul className="list-disc pl-5 text-sm text-muted">
