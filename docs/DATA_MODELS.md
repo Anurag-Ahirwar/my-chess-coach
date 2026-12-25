@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft v0.2 — Phase 0, revised after owner review |
-| Date | 2026-11-03 |
+| Status | Draft v0.3 — revised 2026-12-26 (motif tags, pattern report, Phase 4 to 6 renumbering) |
+| Date | 2026-11-03 (revised 2026-12-26) |
 | Storage | IndexedDB through Dexie (schema v1) and localStorage for preferences |
 
 ---
@@ -227,22 +227,44 @@ export interface GameReview {
   opening?: { eco: string; name: string; ply: number }; // Phase 3: deepest named position (methodology §5.8)
   turningPoint?: number;       // Phase 3: ply index (AI_COACH_DESIGN §10, decision M13)
   coverage: { total: number; analysed: number; failed: number; pending: number; complete: boolean }; // Phase 3
-  keyMoments: number[];        // ply indices; empty until Phase 4
+  keyMoments: number[];        // ply indices; empty until Phase 5 (the coach; it was Phase 4 before 2026-12-26)
 }
 
+export type MotifId =
+  // Phase 4 (AI_COACH_DESIGN §4.2). The first eight are tactical (at most one per move, in this order of
+  // precedence); the last three are context tags that can share a move with a tactical tag.
+  | "allowed_mate" | "missed_mate" | "bad_capture" | "ignored_threat" | "hanging_piece"
+  | "fork" | "missed_fork" | "missed_capture"
+  | "late_castling" | "opening_deviation" | "time_trouble"
+  // Later (roadmap Phase 6, only if Phase 4 data shows a need)
+  | "back_rank" | "pin" | "skewer" | "promotion" | "king_safety";
+
 export interface MotifTag {
-  id: MotifId;                 // "hanging_piece" | "fork" | "missed_fork" | ...
-  side: Color;                 // who benefits / who is affected (documented per motif)
-  confidence: "high" | "medium";
-  evidence: { squares?: string[]; moveSan?: San; pvPly?: number; note?: string };
+  id: MotifId;
+  side: Color;                 // the colour of the player who made the move (the player the tag is about)
+  confidence: "high" | "medium"; // Phase 4 detectors emit "high" only: a detector never guesses
+  evidence: {
+    squares?: string[];        // squares involved: attacked, threatened, the king, the target of a capture
+    moveSan?: San;             // the move that matters: the forking or capturing move, or the move that created the threat
+    line?: San[];              // the confirming engine line, replayed with chess.js, starting where the evidence says
+    pvPly?: number;            // 1-based ply in that line where the cost shows
+    mateIn?: number;           // allowed_mate / missed_mate: the mate distance
+    opening?: { eco: string; name: string }; // opening_deviation: the deepest named position before the move
+    bookMoves?: San[];         // opening_deviation: the book moves at that position (legal moves whose result is in the index)
+    secondsLeft?: number;      // time_trouble: the clock before the move, and its share of the initial time
+    clockShare?: number;
+    note?: string;             // a short fact in plain words, never a judgement
+  };
 }
 ```
+
+**Motif tags (Phase 4, decisions Q1 and E1).** `MoveAnalysis.motifs` holds the tags of that move, for both players' moves, so the cached review does not depend on the username. The Phase 3 code declares it `never[]` and the stored-review schema `z.array(z.never())`; Stage 3 of Phase 4 replaces both with the types above. Introducing them is methodology 1.2.0 (labels unchanged), so reviews cached at 1.1.0 are derived again.
 
 `GameReview` is cached in the `reviews` table keyed by `[rawAnalysisId, methodologyVersion]`. On load: if the methodology version matches, the cached review is used. Otherwise it is re-derived from `RawAnalysis` in the review Worker, which takes about 50 ms to 0.5 s depending on the game's length (BENCHMARKS §6; the Phase 0 draft said "a few milliseconds").
 
 **Phase 3 decisions (Stage 0, approved 2026-11-13):**
 - `derivedAt` was dropped from `GameReview` so that the same raw analysis and config always give an identical object (determinism, regression snapshots). The cache record carries the time instead (§11).
-- **Fields added:** `configHash`, `accuracyMode`, `opening`, `turningPoint`, `coverage` (decision M14). `keyMoments` stays empty until Phase 4.
+- **Fields added:** `configHash`, `accuracyMode`, `opening`, `turningPoint`, `coverage` (decision M14). `keyMoments` stays empty until Phase 5 (the coach; Phase 4 became patterns and practice on 2026-12-26).
 - **Move fields:** `plyIndex` is the 1-based ply (the move from position `plyIndex − 1` to `plyIndex`). `phase` is the phase of the position before the move (methodology §7). Book and Forced moves have a `label` but no `severity`; `graded` is true when the move has a label. `labelReasons` always explains an ungraded move too (e.g. `missing:eval`, `pending:eval`).
 - **Best line (decision M9):** `bestLineSan` is the stored line at the position before whose first move is `bestMove`; if none starts with it, `bestLineSan` is empty and only `bestMove` is shown. Every SAN is converted from UCI that has been replayed legally with chess.js.
 - **Partial analyses:** positions not analysed yet count as `pending`, failed ones as `failed`. A review with `coverage.complete === false` is never cached and its summaries are not shown as final.
@@ -318,22 +340,30 @@ export interface PlayerProfile {
 
 export interface PatternClaim {
   motif: MotifId;
-  level: "emerging" | "established";
+  level: "emerging" | "established";   // shown as "Possible pattern" / "Recurring weakness"
   occurrences: number;
-  games: number;
-  totalGamesConsidered: number;
-  ratePerGame: number;
-  wilsonLower90: number;
-  evidence: { gameId: string; plyIndex: number }[];
+  games: number;                       // games with the motif at least once (k)
+  totalGamesConsidered: number;        // games that pass the filter (n)
+  ratePerGame: number;                 // occurrences / n
+  ratePer100Moves: number;             // occurrences per 100 of the owner's moves in those games
+  shareOfGames: number;                // k / n; the input of the Wilson bound
+  wilsonLower90: number;               // Wilson 90% lower bound of shareOfGames (AI_COACH_DESIGN §11)
+  totalWinPctLost: number;             // the sum of the Win% loss of the tagged moves: the ranking key
+  evidence: { gameId: string; plyIndex: number }[]; // newest game first; each opens the review at that move
   byPhase: Partial<Record<"opening" | "middlegame" | "endgame", number>>;
+  byTimeClass: Partial<Record<string, number>>;
 }
 
+/** Computed on the fly from the cached reviews (decision Q7), not stored. */
 export interface PatternReport {
   generatedAt: number;
-  gamesAnalysed: number;
+  gamesAnalysed: number;               // n, after the filter
+  gamesNotMatched: number;             // saved games where neither player matches the username
+  filter: { timeClasses?: string[] };
   methodologyVersion: string;
-  claims: PatternClaim[];
-  insufficient: { motif: MotifId; occurrences: number; gamesNeeded: number }[];
+  claims: PatternClaim[];              // only Emerging or Established, ranked by totalWinPctLost (ties: count, then motif id)
+  uncoveredWinPctLost: number;         // lost Win% on the owner's moves that no tactical pattern covers
+  moreGamesNeeded?: number;            // set only when n < 10: 10 − n. Nothing per motif is reported below the gates.
 }
 
 export interface TrainingPlan {
@@ -366,7 +396,10 @@ export interface Preferences {
   engineFlavour: "lite-single" | "full-single";  // not implemented: only lite-single ships (U4 decided: lite only)
   workerCount: "auto" | 1 | 2 | 3 | 4;            // implemented in Phase 2; "auto" = spec D7 default
   coachLevel: CoachLevel | "auto";
-  aiProvider?: "gemini" | "claude" | "openai"; // type is provider-independent; only "gemini" is selectable until Phase 4b
+  aiProvider?: "gemini" | "claude" | "openai"; // type is provider-independent; only "gemini" is selectable until Phase 5b
+  batchSize: number;           // Phase 4: "analyse my last N games", default 50, maximum 200
+  batchPreset: "quick" | "standard"; // Phase 4: default "quick" (decision Q2)
+  patternsTimeClasses?: string[]; // Phase 4: the Patterns page filter; all time classes when absent
   aiModel?: string;
   sendPlayerNames: boolean;    // default false
   showChesscomAccuracy: boolean;  // implemented in Phase 3; default false (U6: opt-in)
@@ -418,8 +451,8 @@ interface ReviewRecord {
 | Version | Phase | Adds (draft) |
 |---|---|---|
 | 2 | 3 | `reviews: "[rawAnalysisId+methodologyVersion], gameId"` (specified above; built in Phase 3 Stage 2) |
-| 3 | 4 | `explanations: "id, gameId, [gameId+plyIndex], task"`, `usage: "++id, at, provider"`, `secrets: "id"` |
-| 4 | 5 | `mistakes: "id, gameId, srs.dueAt, label, *motifs, archived"`, `drillAttempts: "++id, mistakeId, at"` |
+| 3 | 5 | `explanations: "id, gameId, [gameId+plyIndex], task"`, `usage: "++id, at, provider"`, `secrets: "id"` (the coach). **Phase 4 adds no table**: motif tags are part of the cached review and the patterns are computed on the fly (decision Q7). Only if reading and validating the reviews of 200 games takes more than 1 s is a compact derived per-game table added, with a version bump. |
+| 4 | 6 | `mistakes: "id, gameId, srs.dueAt, label, *motifs, archived"`, `drillAttempts: "++id, mistakeId, at"` |
 | later | 6 | `profiles: "id"` |
 
 **Reading and writing (Phase 2):**

@@ -136,6 +136,11 @@ The key enabler is **recorded engine transcripts**. A script runs real Stockfish
 ### 4.6 Phases and motifs
 - Phase boundaries on fixture games with annotated boundaries (see §3 for how they were produced). Miniatures that never reach an endgame.
 - For every motif: at least 2 positive and 2 negative positions. Detectors must return nothing when their inputs (PV, clocks) are missing.
+- **Phase 4 detectors (decided 2026-12-26; rules in AI_COACH_DESIGN §4).** Each has: positive positions; negative positions, including the obvious false positives (a deliberate sacrifice, a desperado capture, an even trade, a threat that was already there, a king that is safe uncastled); a mirror test (flip colours, same tag); and a test that it emits nothing when its inputs are missing. The cost rule has its own boundary tests (W 4.9 and 5.0, 9.9 and 10.0).
+- **Regression snapshots.** Adding motifs is methodology 1.2.0, so the snapshots change only in `motifs`, `methodologyVersion` and `configHash`: a diff script proves that labels, accuracy, ACPL, phase data and the winning-chances graph are unchanged, and the number of tags per detector over the 10 regression games is reported. The Lichess cross-check is unchanged.
+- **Statistics (`core/stats`).** The gates at their exact boundaries: 9 and 10 games, 2 and 3 games with the motif, 4 and 5 occurrences, 24 and 25 games, and the Wilson bound (n = 30: 7 games with the motif fail and 8 pass; n = 50: 11 fail and 12 pass); ranking by total Win% lost; evidence ordering; filters re-running the gates.
+- **Batch analysis.** Cache reuse (a game with a complete analysis is not run again, and a stronger stored analysis is used), pause and resume, resume after a reload, the Chess.com queue, and a long-task gate: no main-thread task over 50 ms during a batch run (`@perf`).
+- **Owner's precision review (manual, Phase 4 Stage 6).** A random sample of 10 tags per detector (fewer if fewer exist) from the owner's last 50 games, kept in the local folder, with the position, the move, the evidence and the engine line. The owner marks each correct or wrong; a detector below 8 of 10 correct is hidden in the UI until fixed, and the decision is recorded in the roadmap.
 
 ### 4.7 Chess.com client
 - Username validation (case, illegal characters, length).
@@ -148,7 +153,7 @@ The key enabler is **recorded engine transcripts**. A script runs real Stockfish
 - **Live check (manual, real API):** `LIVE_CHESSCOM_USER=<name> npm run test:live`. It imports the 10 most recent games, replays every move independently, and compares the final position with Chess.com's `CurrentPosition`.
 
 ### 4.8 AI coach
-- **Provider adapter, Gemini only in Phase 4** (MSW): request shape (schema attached, key header, model), usage parsing, timeout → abort, 429 retry with `Retry-After`, 401 → no retry, mapping of vendor errors onto the shared error taxonomy. These contract tests are written against `LLMProvider`, so the deferred Claude and OpenAI adapters (Phase 4b) can reuse them unchanged.
+- **Provider adapter, Gemini only in Phase 5** (MSW): request shape (schema attached, key header, model), usage parsing, timeout → abort, 429 retry with `Retry-After`, 401 → no retry, mapping of vendor errors onto the shared error taxonomy. These contract tests are written against `LLMProvider`, so the deferred Claude and OpenAI adapters (Phase 4b) can reuse them unchanged.
 - **Move catalogue builder:** every catalogue entry replays legally from its position with chess.js. Ids follow the grammar (`P`, `B1…`, `A1`, `R1…`, `k<ply>.P`). SAN and UCI agree, including castling and promotions.
 - **Validator** (AI_COACH_DESIGN §7.2). It must **reject**:
   - an unknown `[[m:ID]]`;

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft v0.2 — Phase 0 (specification), revised after owner review |
-| Date | 2026-11-03 |
+| Status | Draft v0.3 — revised 2026-12-26 (roadmap change: patterns and practice before the AI coach) |
+| Date | 2026-11-03 (revised 2026-12-26) |
 | Owner | Anurag |
 | Related | [TECHNICAL_ARCHITECTURE](TECHNICAL_ARCHITECTURE.md) · [CHESS_ANALYSIS_METHODOLOGY](CHESS_ANALYSIS_METHODOLOGY.md) · [AI_COACH_DESIGN](AI_COACH_DESIGN.md) · [DATA_MODELS](DATA_MODELS.md) · [TESTING_STRATEGY](TESTING_STRATEGY.md) · [DEVELOPMENT_ROADMAP](DEVELOPMENT_ROADMAP.md) |
 
@@ -77,6 +77,7 @@ These are places where the original brief is changed or tightened. Rationale is 
 | 8 | API keys handled "securely" in a browser app. | No browser storage is truly secure against code running on the same origin. | By default the key lives **in memory only**. "Remember key" is opt-in, with a clear warning. A strict CSP and no third-party scripts. An optional local proxy later. |
 | 9 | Store the computed analysis. | Changing the methodology would force re-running the engine on every stored game. | Store **raw engine output** (versioned by engine and settings). Labels and accuracy are cheap and are recomputed with the current methodology version. |
 | 10 | Opening/middlegame/endgame performance is a simple split. | Phase boundaries are heuristic, and wrong boundaries mislead users. | Use a documented, Lichess-inspired material and development heuristic. Show phase accuracy only when a phase has at least 6 moves by that player. |
+| 11 | The AI coach comes right after the review (Phase 4). | Motif detection, recurring-pattern statistics and practice are deterministic and need no key; the detectors serve both features. The owner wants them first (2026-12-26). | **Patterns and practice are Phase 4; the coach, which then narrates the patterns, is Phase 5.** |
 
 ## 7. Functional requirements
 
@@ -123,17 +124,17 @@ Priority: **P0** = MVP (required for first usable release), **P1** = v1, **P2** 
 | F4.6 | Opening name from the bundled ECO dataset. | P1 |
 | F4.7 | If the Chess.com game includes `accuracies`, optionally show them as "Chess.com reported" beside ours, clearly labelled. | P1 |
 
-### F5 AI coach (optional)
+### F5 AI coach (optional; roadmap Phase 5)
 | ID | Requirement | Priority |
 |---|---|---|
-| F5.1 | Enter a Gemini API key and choose a Gemini model. The architecture is provider-independent. Claude and OpenAI are **deferred** (roadmap Phase 4b) until the Gemini coach is stable. | P1 (Gemini); P2 (Claude, OpenAI) |
+| F5.1 | Enter a Gemini API key and choose a Gemini model. The architecture is provider-independent. Claude and OpenAI are **deferred** (roadmap Phase 5b) until the Gemini coach is stable. | P1 (Gemini); P2 (Claude, OpenAI) |
 | F5.2 | Game summary: overview, strongest moments, biggest mistakes, turning points, phase performance, and three improvement points. | P1 |
 | F5.3 | Explain a move at Beginner, Intermediate or Advanced level. | P1 |
 | F5.4 | Explanations reference moves only through ids from an engine-derived move catalogue, and contain no evaluation numbers. Output that fails validation is retried once and then replaced by a template explanation. Validation is syntactic: it does **not** guarantee that every chess claim in the prose is true (AI_COACH_DESIGN §7.3). | P1 |
 | F5.5 | Cache explanations. Show tokens used per call and the running total. | P1 |
 | F5.6 | Fail gracefully: the review works fully when the AI is unavailable. | P1 |
 
-### F6 History and mistake library
+### F6 History and mistake library (roadmap Phase 6)
 | ID | Requirement | Priority |
 |---|---|---|
 | F6.1 | Store imported games and analyses in IndexedDB. Reopen without re-analysing. | P1 |
@@ -141,13 +142,16 @@ Priority: **P0** = MVP (required for first usable release), **P1** = v1, **P2** 
 | F6.3 | "Retry this mistake": set up the position, let the user move, and check against the engine. | P1 |
 | F6.4 | Export/import the whole database as JSON (backup). | P1 |
 
-### F7 Patterns, statistics, training
+### F7 Patterns, statistics, training (patterns and practice: roadmap Phase 4; dashboard: Phase 6)
 | ID | Requirement | Priority |
 |---|---|---|
-| F7.1 | Deterministic motif tags per mistake (hanging piece, missed fork, missed mate, back-rank, etc.). | P2 |
-| F7.2 | Recurring weakness report, with minimum sample sizes and the evidence (games and moves) for each claim. | P2 |
-| F7.3 | Training plan: drills from the user's own mistake positions, plus external themed puzzle links. | P2 |
-| F7.4 | Dashboard: accuracy over time, by time class, by opening, by phase; blunder rate; time-trouble errors (if `%clk` data is present). | P2 |
+| F7.1 | Deterministic motif tags per mistake, each with evidence and only when the move cost Win%: hanging piece, bad capture, ignored threat, missed capture, allowed/missed mate, fork/missed fork, late castling, opening deviation, time trouble (AI_COACH_DESIGN §4). The rest (back rank, pin/skewer, promotion) are later. | P1 (Phase 4) |
+| F7.2 | Recurring-weakness report with minimum sample sizes (Emerging, Established), ranked by total Win% lost, each claim with clickable evidence that opens the move; "analyse N more games" below the gates; nothing shown below them. | P1 (Phase 4) |
+| F7.3 | Training plan built and ranked by code: "find the better move" on the user's own positions, external themed puzzle links, and opening repair. The AI only phrases it, in Phase 5. Spaced repetition is F6.3, Phase 6. | P1 (Phase 4); AI phrasing P1 (Phase 5) |
+| F7.4 | Dashboard: accuracy over time, by time class, by opening, by phase; blunder rate; time-trouble errors (if `%clk` data is present). | P2 (Phase 6) |
+| F7.5 | Batch analysis: "analyse my last N games" for the configured username (default 50, maximum 200; Quick by default), pausable and resumable, reusing cached analyses. | P1 (Phase 4) |
+| F7.6 | A Patterns page, a Practice section, and the motif tags with their evidence in the review's move panel, in plain language. | P1 (Phase 4) |
+| F7.7 | Style statistics such as "not using pawns enough" are never offered as weaknesses (rejected 2026-12-26: not an engine-verified mistake). | — |
 
 ### F8 Settings
 | ID | Requirement | Priority |

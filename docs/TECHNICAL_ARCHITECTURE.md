@@ -242,8 +242,8 @@ Each decision lists the recommendation, the reason, the alternatives, the trade-
 
 ### D11. LLM access: browser-direct, provider-agnostic, lazily loaded
 - **Recommend:** Call providers directly from the browser using the user's own key. The provider adapter code is loaded with dynamic `import()` only when used. Each adapter implements one small `LLMProvider` interface (see [AI_COACH_DESIGN](AI_COACH_DESIGN.md)).
-- **Scope:** **Phase 4 implements Gemini only.** A Gemini browser API key works directly. The interface, settings and stored records stay provider-independent.
-- **Deferred to Phase 4b**, after the Gemini coach is stable:
+- **Scope:** **Phase 5 implements Gemini only** (the coach; it was Phase 4 before 2026-12-26). A Gemini browser API key works directly. The interface, settings and stored records stay provider-independent.
+- **Deferred to Phase 5b**, after the Gemini coach is stable:
   - Claude: direct browser calls need the `anthropic-dangerous-direct-browser-access: true` header (the SDK option `dangerouslyAllowBrowser`).
   - OpenAI: the SDK needs `dangerouslyAllowBrowser: true`.
 - **Why:** No backend is needed for a single local user. The "dangerous" flags exist because of the risk of exposing a key on a *public* site, which doesn't apply to a local app with the user's own key.
@@ -367,6 +367,14 @@ sequenceDiagram
 
 Because derived results are recomputed from raw engine output, a methodology update does **not** require re-running the engine.
 
+### 6.3 Motifs, batch analysis and patterns (Phase 4, no AI)
+
+- **`core/motifs`**: pure detectors (AI_COACH_DESIGN §4) called from `deriveReview` in `core/review`, which already has the raw UCI lines, the game and the opening index. Tags go into `MoveAnalysis.motifs`. They reuse SEE, the null-move position and material (`core/chess`), the label reasons (`core/classify`) and the opening index (`core/openings`). No chess logic outside `core/`.
+- **`app/batch`** (a batch runner): lists the owner's games through the Chess.com client (its serial queue and past-month cache), imports and stores them, then for each game runs `analyzeGame` at the pool's `batch` priority (a new optional `priority` option; the pool already has the lowest priority for it), saves through the same analysis repository and locks, derives the review in the review Worker, and caches it. It is stateless and idempotent: "analyse the last N games" works out what is missing, so pause is an abort, and resume (also after a reload) is running it again; a half-done game resumes from its saved positions.
+- **`core/stats`**: pure aggregation over `GameReview` and `GameRecord` (counts, Wilson bound, gates, ranking by total Win% lost, practice candidates). It runs in a Worker, so the main thread stays free, reads the cached reviews (the strongest complete analysis per game), and is computed on the fly (decision Q7).
+- **UI**: a Patterns page, a Practice section and a batch control; evidence links open the review at a move (`/review/:id?move=N`, decision E4).
+- **Storage**: no new table. The list of hidden detectors is a code constant (display only).
+
 ## 7. Chess.com client
 
 - Endpoints used: `GET /pub/player/{user}` (validate user), `GET /pub/player/{user}/games/archives`, `GET /pub/player/{user}/games/{YYYY}/{MM}`.
@@ -391,7 +399,7 @@ flowchart LR
     GA[GameAnalysis<br/>derived, verified] --> FB[core/coach<br/>CoachFacts builder]
     MOT[core/motifs] --> FB
     FB -->|facts + move catalogue| CS[app/ChessCoachService]
-    CS --> PR[infra/llm<br/>LLMProvider: Gemini adapter<br/>Claude/OpenAI in Phase 4b]
+    CS --> PR[infra/llm<br/>LLMProvider: Gemini adapter<br/>Claude/OpenAI in Phase 5b]
     PR -->|JSON| CS
     CS --> V[core/coach validators<br/>schema + catalogue ids +<br/>no free-text moves/numbers]
     V -->|valid| CACHE[(explanations store)]
@@ -420,7 +428,7 @@ Full design: [AI_COACH_DESIGN](AI_COACH_DESIGN.md).
 - CSP: `default-src 'self'; connect-src 'self' https://api.chess.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'self'`.
   - It is injected into production builds only, by a plugin in `vite.config.ts`, because the dev server's hot-reload preamble is an inline script.
   - `style-src 'unsafe-inline'` is needed for the board's inline style attributes.
-  - The selected LLM endpoint is added to `connect-src` in Phase 4.
+  - The selected LLM endpoint is added to `connect-src` in Phase 5.
   - The E2E suite runs against the production build, so it runs under this CSP.
 - API keys are redacted from every logged object, and are never put in URLs, query strings or exported backups.
 - Imported PGN text is untrusted. It is parsed only by chess.js and rendered as text, never as HTML. Comments from PGNs are never passed into LLM prompts as instructions (only as escaped data, and in practice they are dropped).

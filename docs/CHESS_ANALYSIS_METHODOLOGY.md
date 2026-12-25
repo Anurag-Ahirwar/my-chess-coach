@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Methodology **v1.0.0** — clarified before implementation (2026-11-13, Phase 3 Stage 0); implemented in Phase 3 |
+| Status | Methodology **v1.1.0** (implemented in Phase 3; 1.0.0 clarified 2026-11-13, 1.1.0 on 2026-12-04). **1.2.0**, which adds motif tags and changes no label, is planned for Phase 4 Stage 3. |
 | Date | 2026-11-03, revised 2026-11-13 |
 | Principle | Every number shown to the user is produced by the rules in this document, from Stockfish output. Nothing is estimated by an LLM. |
 
@@ -474,6 +474,7 @@ All constants are in the config and tested on fixture games with known phase bou
 ## 9. Versioning
 
 - `methodologyVersion` follows semver. A **patch** bump fixes a bug without changing numbers on the regression set, a **minor** bump changes thresholds, and a **major** bump changes formulas.
+- **Motif tags** (AI_COACH_DESIGN §4) are part of the derived review. Introducing or changing a motif rule is a **minor** bump even though no label changes (1.2.0 introduces them; owner decision Q1, 2026-12-26). A detector bug fix that changes nothing on the regression set is a patch. Hiding a detector in the UI is display-only and needs no new version. The motif constants live in the `motifs` section of the config and are part of its hash.
 - Raw engine results are stored. Derived results are recomputed on load, and are cached only with the version tag.
 - Changes are recorded in a `METHODOLOGY_CHANGELOG` section at the bottom of this file.
 
@@ -518,3 +519,6 @@ All constants are in the config and tested on fixture games with known phase bou
   - §5.5: a decided Mate lost no longer counts for Miss.
   - Accuracy, ACPL, phase accuracy and every Lichess comparison are unchanged (labels never feed them). Regression snapshots: only 02-blitz labels change, 36...Qf3 and 37. Qd2 from Inaccuracy to Best; the other nine change only `methodologyVersion` and `configHash`.
   - Not changed (owner decisions, same date): the blunder threshold stays at 20 Win% (U2); Great and Brilliant stay hidden by default.
+- 1.2.0 (planned, 2026-12-26; implemented in Phase 4 Stage 3, owner decision Q1). Minor: new derived data, no label rule change.
+  - Motif tags are derived with the review: `MoveAnalysis.motifs` is filled by `core/motifs` for the moves of both players (AI_COACH_DESIGN §4). The config gains a `motifs` section with the detector constants.
+  - Labels, accuracy, ACPL, phase accuracy and every Lichess comparison do not change. The regression snapshots change only in `motifs`, `methodologyVersion` and `configHash`, and the change is listed per detector.
