@@ -1,6 +1,6 @@
 import { describeTimeControl } from "@/core/game/record";
 import type { GameRecord } from "@/core/game/types";
-import { capitalise, formatDate, formatPlayer, formatResult } from "@/ui/format";
+import { capitalise, formatDate, formatPlayer, formatResult, gameTitle, hasPlayerNames } from "@/ui/format";
 
 export function GameHeader({ game }: { game: GameRecord }) {
   const details = [
@@ -13,9 +13,15 @@ export function GameHeader({ game }: { game: GameRecord }) {
   return (
     <div className="flex flex-col gap-1">
       <h1 className="break-words text-xl font-semibold">
-        <span>{formatPlayer(game.white)}</span>
-        <span className="text-muted"> vs </span>
-        <span>{formatPlayer(game.black)}</span>
+        {hasPlayerNames(game) ? (
+          <>
+            <span>{formatPlayer(game.white)}</span>
+            <span className="text-muted"> vs </span>
+            <span>{formatPlayer(game.black)}</span>
+          </>
+        ) : (
+          <span>{gameTitle(game)}</span>
+        )}
         <span className="ml-3 font-mono text-base text-muted">{formatResult(game.result)}</span>
       </h1>
       <p className="break-words text-sm text-muted">

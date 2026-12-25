@@ -24,6 +24,7 @@ import { NavControls } from "../components/review/NavControls";
 import { ReviewBoard, type BoardArrow } from "../components/review/ReviewBoard";
 import { useMoveKeys } from "../hooks/useMoveKeys";
 import { LABEL_INFO, displayLabel, formatWin } from "../review/presentation";
+import { gameFileName } from "../format";
 
 export function ReviewPage() {
   const { gameId = "" } = useParams();
@@ -260,7 +261,7 @@ function PositionTools({ game, fen }: { game: GameRecord; fen: string }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${game.white.name}-vs-${game.black.name}.pgn`.replace(/[^\w.-]+/g, "_");
+    link.download = gameFileName(game);
     link.click();
     URL.revokeObjectURL(url);
   };

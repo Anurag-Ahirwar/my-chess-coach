@@ -1,6 +1,7 @@
-import type { GameResult } from "@/core/chess/types";
+import { fenMoveInfo } from "@/core/chess/notation";
+import type { Fen, GameResult } from "@/core/chess/types";
 import type { Score } from "@/core/engine/types";
-import type { PlayerInfo } from "@/core/game/types";
+import type { GameRecord, PlayerInfo } from "@/core/game/types";
 
 /**
  * A raw engine score from White's perspective, for display only (docs/DATA_MODELS.md §12):
@@ -19,8 +20,54 @@ export function formatScore(score: Score): string {
   }
 }
 
+/** A PGN without a name tag, or with the placeholder "?", has no known name. */
+export function isUnknownName(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed === "" || trimmed === "?";
+}
+
 export function formatPlayer(player: PlayerInfo): string {
-  return player.rating ? `${player.name} (${player.rating})` : player.name;
+  const name = isUnknownName(player.name) ? "Unknown player" : player.name;
+  return player.rating && !isUnknownName(player.name) ? `${name} (${player.rating})` : name;
+}
+
+/** What the title helpers need; a stored game also has `createdAt` (its first import). */
+export type TitledGame = Pick<GameRecord, "white" | "black" | "headers" | "playedAt"> & { createdAt?: number };
+
+/** True when at least one player's name is known. */
+export function hasPlayerNames(game: Pick<TitledGame, "white" | "black">): boolean {
+  return !isUnknownName(game.white.name) || !isUnknownName(game.black.name);
+}
+
+function fallbackTitle(game: TitledGame): string {
+  const event = game.headers["Event"]?.trim();
+  if (event && event !== "?") return event;
+  const when = game.playedAt ?? game.createdAt;
+  return when === undefined ? "Game from PGN" : `Game from PGN, ${formatDate(when)}`;
+}
+
+/**
+ * The title of a game: "White vs Black" when a name is known; with no names at all, the Event tag, or
+ * "Game from PGN" and its date (the game's own date, else its first import; never an invented one).
+ */
+export function gameTitle(game: TitledGame): string {
+  return hasPlayerNames(game) ? `${formatPlayer(game.white)} vs ${formatPlayer(game.black)}` : fallbackTitle(game);
+}
+
+/** File name for the downloaded PGN: the players' names, or the fallback title when there are none. */
+export function gameFileName(game: TitledGame): string {
+  const base = hasPlayerNames(game)
+    ? `${isUnknownName(game.white.name) ? "Unknown player" : game.white.name}-vs-${isUnknownName(game.black.name) ? "Unknown player" : game.black.name}`
+    : fallbackTitle(game);
+  const safe = base.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "");
+  return `${safe || "game"}.pgn`;
+}
+
+/** "1 move", "27 moves": the move numbers a game spans (not plies, which readers don't count). */
+export function formatMoveCount(startFen: Fen, plies: number): string {
+  const { turn } = fenMoveInfo(startFen);
+  const moves = turn === "w" ? Math.ceil(plies / 2) : plies === 0 ? 0 : Math.ceil((plies + 1) / 2);
+  return `${moves} ${moves === 1 ? "move" : "moves"}`;
 }
 
 export function formatResult(result: GameResult): string {
