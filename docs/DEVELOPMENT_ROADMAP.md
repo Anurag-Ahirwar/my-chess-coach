@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.6 — **Phases 1 to 3 are accepted and merged into `main`** (Phase 3: 26 of 27 items PASS, item 7, the owner's review of the phase-boundary fixtures, still PENDING; merge commit `25abc91`, methodology 1.1.0). **Polish round 3.1** (five small fixes found in testing, and CI on every branch) is merged as `1afcaaf`. **Roadmap changed by the owner on 2026-12-26** (§1.1): Phase 4 is now mistake patterns and practice (no AI), Phase 5 the AI coach, Phase 6 the mistake library, retry drills, backup and dashboard. **Phase 4 is in progress** on branch `phase-4`: the specs are updated first (Stage 2), then the detectors (Stage 3). |
+| Status | v0.6 — **Phases 1 to 3 are accepted and merged into `main`** (Phase 3: 26 of 27 items PASS, item 7, the owner's review of the phase-boundary fixtures, still PENDING; merge commit `25abc91`, methodology 1.1.0). **Polish round 3.1** (five small fixes found in testing, and CI on every branch) is merged as `1afcaaf`. **Roadmap changed by the owner on 2026-12-26** (§1.1): Phase 4 is now mistake patterns and practice (no AI), Phase 5 the AI coach, Phase 6 the mistake library, retry drills, backup and dashboard. **Phase 4 is built** on branch `phase-4` (not merged; the owner's precision review of the detectors, item 13, is PENDING). **Phase 5 (AI coach) is in progress** on branch `phase-5`. |
 | Date | 2026-11-03 |
 
 ---
@@ -349,6 +349,33 @@ Decided by the owner on 2026-12-26 (§1.1). Everything here is deterministic cod
 - On the owner's last 50 games the owner judges a sample of 10 tags per detector. **A detector below 8 of 10 correct is hidden in the UI (not deleted) until fixed**, and the decision is recorded.
 - Derivation stays within the p95 ≤ 1 s target for the 207-ply game, and batch analysis causes no main-thread long task.
 - The app is fully functional without a key.
+
+**Phase 4 acceptance record** (built autonomously on 2026-12-26 on branch `phase-4`; **not merged into `main`**, which needs the owner's approval). Statuses are PASS, FAIL, BLOCKED or PENDING; nothing here is marked PASS unless it was run.
+
+| # | Definition of Done | Status | Evidence |
+|---|---|---|---|
+| 1 | Labels, accuracy, ACPL and the Lichess cross-check unchanged from 1.1.0 | PASS | The 10 regression snapshots regenerated for 1.2.0 differ from the 1.1.0 ones only in `motifs`, `methodologyVersion` and `configHash` (checked with a diff script); `lichess-crosscheck.test.ts` (50 games) passes unchanged; `review.test.ts` proves `motifs` cannot change anything else in a review. |
+| 2 | Detectors: positive, negative and mirror positions, and no output when inputs are missing | PASS | `tests/unit/core/motifs`: 119 tests, including the cost boundaries (4.99/5 and 9.99/10) and the obvious false positives. Mutation testing of the detectors (23 mutants): all killed but two **by design** (redundant guards behind the index-level cost gate and the engine confirmation). |
+| 3 | Methodology 1.2.0 documented; config, version and changelog match the code | PASS | `config.test.ts` (the only pre-existing test changed in Phase 4: version 1.2.0, the motif constants quoted from the document, the hash includes them). |
+| 4 | Evidence gates at their exact boundaries | PASS | `tests/unit/core/stats/stats.test.ts`: 9/10 games, 2/3 games, 4/5 occurrences, 24/25 games, the Wilson bound at 25, 30, 50 and 100 games (k = 7/8, 7/8, 11/12 and 20/21). |
+| 5 | No pattern shown below its gate; ranking by Win% lost; every claim's evidence opens the right move | PASS | `stats.test.ts` (below-gate, ranking, ties, evidence order), `patternsPage.test.tsx` (the page: at most 5 example links, each `/review/<id>?move=<ply>&preset=…`), `patterns.spec.ts` (the link opens the game at that move and the move panel shows the tag). |
+| 6 | Batch analysis: cache reuse, pause and resume, queueing, no repeated engine work | PASS | `batchRunner.test.ts` (10 tests), `patterns.spec.ts` "batch analysis" with the real engine: pause, resume, and a second run reports "2 already done, 0 analysed". |
+| 7 | Practice built by code: own positions with reveal, themed links, opening repair | PASS | `stats.test.ts` (practice), `patternsPage.test.tsx`. The Lichess theme links all returned HTTP 200 on 2026-12-26; they are plain links and the app calls nothing at Lichess. |
+| 8 | Plain language, phone width, dark mode, accessibility | PASS | `patterns.spec.ts`: axe in light and dark (no serious or critical violations), 375 px with a wide font (CI's Linux fonts), keyboard-reachable controls. `patternsPage.test.tsx` checks the motif wording has no "SEE", "PV" or "ply". |
+| 9 | Derivation within the p95 ≤ 1 s target (207-ply game) | PASS | Node, 2026-12-26: median 528 ms, **p95 598 ms** (506 ms before motifs). BENCHMARKS §6.6. |
+| 10 | Batch and the Patterns page cause no main-thread long task | PASS | `chromium-perf` (alone): 3 of 3, including "reading the patterns and running a batch cause no main-thread long task". |
+| 11 | Fully functional without a key | PASS | Phase 4 has no LLM, key or network call other than the Chess.com API. |
+| 12 | Validation on the owner's latest 50 games produced (kept local) | PASS | `npm run validate:patterns` → `local/validation/patterns-report.md` (gitignored; the username, games and report are not committed). 50 games at Quick; ten patterns reach the page (hanging pieces Established; the other nine Emerging); every one of the 11 detectors tagged something. |
+| 13 | **The owner judged 10 tags per detector; a detector below 8 of 10 is hidden** | **PENDING** | The report's section 3 lists 10 randomly chosen tags per detector (fixed seed) with the move, what the app says and a mark box. **Only the owner can mark them.** Until then no detector is hidden (`HIDDEN_MOTIFS` in `src/app/patterns/patternsService.ts` is empty; hiding is display-only and needs no re-derivation). |
+| 14 | Quick compared with Standard on the same games | PASS (finding) | On 10 games analysed at both: 55 of 72 distinct tags are found by both, 5 only by Quick and 12 only by Standard; Standard finds mates Quick misses (allowed_mate 4 Standard-only vs 0 Quick-only, missed_mate 2 vs 0), as expected from the depth difference; hanging_piece differs by 2 either way. The batch default stays Quick (decision Q2), and the page does not claim more than its data. |
+| 15 | All earlier tests pass; coverage thresholds met | PASS | `npm run check`: 1183 tests; coverage 96.81% statements, 90.93% branches. `test:engine` and Chromium E2E pass (see CI below). |
+| 16 | CI green in all jobs on the Phase 4 branch | see the final report | The Stage 5 push failed in the two Linux E2E jobs (the header overflowed at 375 px with wider fonts); fixed in `9f6d685`. |
+
+**Known gaps and limits of Phase 4**
+- **Precision is not yet measured** (item 13) and **recall is not measured at all**: the detectors were tested on constructed positions and on 60 real games (the 10 regression games and the owner's 50), and only the owner can say which tags are wrong and which mistakes were not tagged.
+- On the 10 regression games six of the eleven detectors produce nothing (only on the owner's 50 games do all 11 produce tags), so their behaviour on other players' games is untested.
+- Quick analysis finds fewer mates than Standard (item 14); `allowed_mate` and `missed_mate` are the detectors most sensitive to the preset.
+- The Patterns page reads at most the games saved in this browser; a game imported but never analysed is counted as "not analysed", never guessed.
 
 ### Phase 5 — AI coach (Gemini) → **M3**
 

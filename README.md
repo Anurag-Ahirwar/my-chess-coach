@@ -5,7 +5,7 @@ A local-first web app for reviewing your chess games. Import games from Chess.co
 **Current status:**
 - **Phase 1 is accepted.** Import and move-by-move review.
 - **Phase 2 is accepted and merged into `main`.** It adds Stockfish 19 (lite) in browser Workers, games and analyses saved in IndexedDB with resume after reload, and a temporary debug view of the raw engine output.
-- **Phase 4 (mistake patterns and practice, no AI) is in progress** on branch `phase-4`. The AI coach is now Phase 5.
+- **Phase 4 (mistake patterns and practice, no AI) is built** on branch `phase-4` (awaiting the owner's review and merge): batch analysis of your latest games, a Patterns page with ranked recurring mistakes and evidence, practice from your own positions, and motif tags in the review. The AI coach is Phase 5 (branch `phase-5`).
 - **Phase 3 is merged into `main`.** Game review: move labels, accuracy (Lichess-compatible), phase accuracy, eval bar and graph, best and refutation lines, cached reviews (methodology 1.1.0).
 
 See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
