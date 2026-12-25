@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:508befbf0bed7f0a4d34e1e3a607ca61",
  "rawAnalysisId": "pgn:508befbf0bed7f0a4d34e1e3a607ca61|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.1.0",
- "configHash": "e7762985fa452917",
+ "methodologyVersion": "1.2.0",
+ "configHash": "46def3601f54b9e2",
  "accuracyMode": "default",
  "moves": [
   {
@@ -5553,7 +5553,32 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "allowed_mate",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "mateIn": 7,
+      "line": [
+       "Rxg3+",
+       "Kh2",
+       "Rh3+",
+       "Kg1",
+       "Qg3+",
+       "Ng2",
+       "Qh2+",
+       "Kf2",
+       "Re2+",
+       "Kxe2",
+       "Qxg2+",
+       "Kd1",
+       "Rh1#"
+      ],
+      "lineStart": "after"
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -5932,7 +5957,30 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "missed_mate",
+     "side": "b",
+     "confidence": "high",
+     "evidence": {
+      "mateIn": 6,
+      "line": [
+       "Qg4",
+       "Kh1",
+       "Rg7",
+       "Qh2",
+       "Qxf4",
+       "Rg1",
+       "Rxg1+",
+       "Qxg1",
+       "Qe4+",
+       "Kh2",
+       "Qh4#"
+      ],
+      "lineStart": "before"
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "mate",

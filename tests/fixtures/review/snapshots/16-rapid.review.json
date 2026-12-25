@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:f3b7f82be8bc8b8341b9c1511375ddf2",
  "rawAnalysisId": "pgn:f3b7f82be8bc8b8341b9c1511375ddf2|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.1.0",
- "configHash": "e7762985fa452917",
+ "methodologyVersion": "1.2.0",
+ "configHash": "46def3601f54b9e2",
  "accuracyMode": "default",
  "moves": [
   {
@@ -10928,7 +10928,17 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "time_trouble",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 43,
+      "clockShare": 0.07166666666666667
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -10996,7 +11006,17 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "time_trouble",
+     "side": "b",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 41.3,
+      "clockShare": 0.06883333333333333
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -11064,7 +11084,17 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "time_trouble",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 23.1,
+      "clockShare": 0.0385
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -12770,7 +12800,17 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "time_trouble",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 10.1,
+      "clockShare": 0.016833333333333332
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -13067,7 +13107,26 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "allowed_mate",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "mateIn": 4,
+      "line": [
+       "Qb4",
+       "Ka2",
+       "h2",
+       "Ka1",
+       "h1=Q",
+       "Ka2",
+       "Qa8#"
+      ],
+      "lineStart": "after"
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",

@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:f7717a87bb3e0109cad59e4ac9e268c5",
  "rawAnalysisId": "pgn:f7717a87bb3e0109cad59e4ac9e268c5|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.1.0",
- "configHash": "e7762985fa452917",
+ "methodologyVersion": "1.2.0",
+ "configHash": "46def3601f54b9e2",
  "accuracyMode": "default",
  "moves": [
   {
@@ -5534,7 +5534,38 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "missed_capture",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "squares": [
+       "f3"
+      ],
+      "moveSan": "Rxf3",
+      "line": [
+       "Rxf3",
+       "Nc4",
+       "Rb3",
+       "f5",
+       "gxf6",
+       "gxf6"
+      ],
+      "lineStart": "before",
+      "pvPly": 1
+     }
+    },
+    {
+     "id": "time_trouble",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 16.3,
+      "clockShare": 0.27166666666666667
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",
@@ -8024,7 +8055,17 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "time_trouble",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "secondsLeft": 7.3,
+      "clockShare": 0.12166666666666666
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",

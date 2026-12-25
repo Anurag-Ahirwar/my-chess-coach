@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:491a92c164d8a0e78f01a700378cdad0",
  "rawAnalysisId": "pgn:491a92c164d8a0e78f01a700378cdad0|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.1.0",
- "configHash": "e7762985fa452917",
+ "methodologyVersion": "1.2.0",
+ "configHash": "46def3601f54b9e2",
  "accuracyMode": "default",
  "moves": [
   {
@@ -7459,7 +7459,27 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [],
+   "motifs": [
+    {
+     "id": "hanging_piece",
+     "side": "w",
+     "confidence": "high",
+     "evidence": {
+      "squares": [
+       "e8"
+      ],
+      "moveSan": "Rxe8",
+      "line": [
+       "Rxe8",
+       "Kg2",
+       "Re2+",
+       "Kf3"
+      ],
+      "lineStart": "after",
+      "pvPly": 1
+     }
+    }
+   ],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",

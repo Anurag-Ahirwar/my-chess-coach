@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALL_MOTIF_IDS } from "@/core/motifs";
 
 /**
  * Read-side validation of stored records (docs/TECHNICAL_ARCHITECTURE.md D14). A record that
@@ -122,6 +123,26 @@ const percent = z.number().min(0).max(100);
 const accuracyMode = z.enum(["default", "lichessCompat"]);
 const suggestion = z.object({ uci: z.string(), san: z.string(), winAfter: percent });
 
+/** A motif tag (core/motifs, docs/DATA_MODELS.md §6). Unknown keys are dropped, never trusted. */
+const MotifTagSchema = z.object({
+  id: z.enum(ALL_MOTIF_IDS),
+  side: color,
+  confidence: z.enum(["high", "medium"]),
+  evidence: z.object({
+    squares: z.array(z.string()).optional(),
+    moveSan: z.string().optional(),
+    line: z.array(z.string()).optional(),
+    lineStart: z.enum(["before", "after"]).optional(),
+    pvPly: z.number().int().positive().optional(),
+    mateIn: z.number().int().positive().optional(),
+    opening: z.object({ eco: z.string(), name: z.string() }).optional(),
+    bookMoves: z.array(z.string()).optional(),
+    secondsLeft: z.number().optional(),
+    clockShare: z.number().optional(),
+    note: z.string().optional(),
+  }),
+});
+
 const MoveAnalysisSchema = z.object({
   plyIndex: z.number().int().positive(),
   color,
@@ -144,7 +165,7 @@ const MoveAnalysisSchema = z.object({
   volatilityWeight: z.number().optional(),
   countsTowardAccuracy: z.boolean(),
   phase,
-  motifs: z.array(z.never()),
+  motifs: z.array(MotifTagSchema),
   clockSeconds: z.number().optional(),
   graded: z.boolean(),
 });

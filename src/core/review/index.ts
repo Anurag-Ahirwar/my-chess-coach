@@ -9,6 +9,7 @@ import type { EngineLine, Score } from "../engine/types";
 import { whiteCp, winPercent, winSeries } from "../eval";
 import type { GameRecord } from "../game/types";
 import { configHash, type AccuracyMode, type MethodologyConfig } from "../methodology/v1";
+import { detectMotifs, type MotifTag } from "../motifs";
 import { bookChainLength, openingOf, type OpeningIndex } from "../openings";
 import { dividePhases } from "../phases";
 
@@ -41,7 +42,8 @@ export interface MoveAnalysis {
   volatilityWeight?: number;
   countsTowardAccuracy: boolean;
   phase: Phase;
-  motifs: never[];
+  /** Motif tags of this move (core/motifs): at most one tactical tag, plus any context tags. */
+  motifs: MotifTag[];
   clockSeconds?: number;
   graded: boolean;
 }
@@ -227,6 +229,22 @@ export function deriveReview({ game, raw, index, config }: DeriveInput): GameRev
     if (acc.weight !== undefined) analysis.volatilityWeight = acc.weight;
     if (ply.clockSeconds !== undefined) analysis.clockSeconds = ply.clockSeconds;
     return analysis;
+  });
+
+  // Motif tags (docs/AI_COACH_DESIGN.md §4), for both players' moves; labels and accuracy are not affected.
+  const tags = detectMotifs({
+    startFen: game.startFen,
+    fens,
+    plies: game.plies,
+    evals,
+    moves: moves.map((m) => ({ ...(m.label ? { label: m.label } : {}), ...(m.winLoss !== undefined ? { winLoss: m.winLoss } : {}), reasons: m.labelReasons, phase: m.phase })),
+    bookChain: chain,
+    index,
+    timeControl: game.timeControl,
+    config,
+  });
+  moves.forEach((m, i) => {
+    m.motifs = tags[i] ?? [];
   });
 
   // Aggregates only once no position is still waiting for the engine (never final-looking numbers).

@@ -5,8 +5,9 @@ import { LICHESS_ACCURACY_V1, METHODOLOGY_V1, configHash, withConfig } from "@/c
 const doc = readFileSync(new URL("../../../../docs/CHESS_ANALYSIS_METHODOLOGY.md", import.meta.url), "utf8");
 
 describe("methodology config (testing §6.4: the document matches the code)", () => {
-  it("is version 1.1.0, frozen, and its version is in the changelog", () => {
-    expect(METHODOLOGY_V1.version).toBe("1.1.0");
+  it("is version 1.2.0, frozen, and its version is in the changelog", () => {
+    expect(METHODOLOGY_V1.version).toBe("1.2.0");
+    expect(Object.isFrozen(METHODOLOGY_V1.motifs)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1.bands)).toBe(true);
     expect(Object.isFrozen(LICHESS_ACCURACY_V1)).toBe(true);
@@ -38,6 +39,10 @@ describe("methodology config (testing §6.4: the document matches the code)", ()
     expect(doc).toContain(
       `phases: { minMovesForPhaseAccuracy: ${p.minMovesForPhaseAccuracy}, openingMaxPieces: ${p.openingMaxPieces}, backRankSparse: ${p.backRankSparse}, bookGuardMoves: ${p.bookGuardMoves}, endgameMaxPieces: ${p.endgameMaxPieces} }`,
     );
+    const mo = m.motifs;
+    expect(doc).toContain(
+      `motifs: { minLoss: ${mo.minLoss}, minLossStrict: ${mo.minLossStrict}, minSee: ${mo.minSee}, minSwing: ${mo.minSwing}, missedCaptureWindow: ${mo.missedCaptureWindow}, refutationWindow: ${mo.refutationWindow}, forkWindow: ${mo.forkWindow}, lateCastlingAfterMove: ${mo.lateCastlingAfterMove}, lateCastlingWindowPlies: ${mo.lateCastlingWindowPlies}, timeTroubleShare: ${mo.timeTroubleShare}, timeTroubleSeconds: ${mo.timeTroubleSeconds} }`,
+    );
     expect(doc).toContain(`openings: { source: "${m.openings.source}", commit: "${m.openings.commit}" }`);
     expect(doc).toContain(m.openings.commit); // also quoted in §5.8
   });
@@ -50,6 +55,7 @@ describe("methodology config (testing §6.4: the document matches the code)", ()
     expect(configHash(withConfig(METHODOLOGY_V1, { great: { enabled: false } }))).not.toBe(hash);
     expect(configHash(withConfig(METHODOLOGY_V1, { accuracyMode: "lichessCompat" }))).not.toBe(hash);
     expect(configHash(withConfig(METHODOLOGY_V1, { bands: { mistake: 15 } }))).not.toBe(hash);
+    expect(configHash(withConfig(METHODOLOGY_V1, { motifs: { minSee: 3 } }))).not.toBe(hash);
   });
 
   it("withConfig returns a frozen copy and leaves the original alone", () => {

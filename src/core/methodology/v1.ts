@@ -47,6 +47,34 @@ export interface MethodologyConfig {
     readonly bookGuardMoves: number;
     readonly endgameMaxPieces: number;
   };
+  /**
+   * Motif detectors (AI_COACH_DESIGN §4, from 1.2.0). Win% values are the mover's loss; points are
+   * material points (the `material` values); windows are counted in plies of the engine's line.
+   */
+  readonly motifs: {
+    /** The cost rule: no tag unless the move lost at least this much Win%. */
+    readonly minLoss: number;
+    /** The stricter cost gate (Mistake or worse) of ignored_threat, late_castling and time_trouble. */
+    readonly minLossStrict: number;
+    /** A piece counts as threatened or hanging when the opponent's SEE on it is at least this. */
+    readonly minSee: number;
+    /** The material swing, in points, that a line must show to confirm a capture, loss or fork. */
+    readonly minSwing: number;
+    /** Plies of the best line that must keep the gain (missed_capture). */
+    readonly missedCaptureWindow: number;
+    /** Plies of the refutation line that must show the loss (bad_capture, hanging_piece). */
+    readonly refutationWindow: number;
+    /** Plies, counting the forking move, that must show the swing (fork, missed_fork). */
+    readonly forkWindow: number;
+    /** late_castling: the king is still uncastled after the owner's move with this number. */
+    readonly lateCastlingAfterMove: number;
+    /** late_castling: the plies after that move in which the costly move must come. */
+    readonly lateCastlingWindowPlies: number;
+    /** time_trouble: less than this share of the initial time left before the move... */
+    readonly timeTroubleShare: number;
+    /** ...or less than this many seconds. */
+    readonly timeTroubleSeconds: number;
+  };
   readonly openings: { readonly source: string; readonly commit: string };
 }
 
@@ -59,7 +87,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 export const METHODOLOGY_V1: MethodologyConfig = deepFreeze({
-  version: "1.1.0",
+  version: "1.2.0",
   accuracyMode: "default",
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
   mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },
@@ -68,6 +96,19 @@ export const METHODOLOGY_V1: MethodologyConfig = deepFreeze({
   brilliant: { minSacrifice: 2, minPersistPlies: 4, minWa: 50, maxWb: 90, bestWithin: 1.0, enabled: true },
   material: { p: 1, n: 3, b: 3, r: 5, q: 9 },
   phases: { minMovesForPhaseAccuracy: 6, openingMaxPieces: 10, backRankSparse: 4, bookGuardMoves: 12, endgameMaxPieces: 6 },
+  motifs: {
+    minLoss: 5,
+    minLossStrict: 10,
+    minSee: 2,
+    minSwing: 2,
+    missedCaptureWindow: 6,
+    refutationWindow: 4,
+    forkWindow: 4,
+    lateCastlingAfterMove: 12,
+    lateCastlingWindowPlies: 6,
+    timeTroubleShare: 0.1,
+    timeTroubleSeconds: 20,
+  },
   openings: { source: "lichess-org/chess-openings", commit: "3ba6b20d31b2e6125cb0e6a2e792f400717d9d39" },
 });
 
@@ -78,12 +119,14 @@ export function withConfig(base: MethodologyConfig, patch: {
   brilliant?: Partial<MethodologyConfig["brilliant"]>;
   bands?: Partial<MethodologyConfig["bands"]>;
   mate?: Partial<MethodologyConfig["mate"]>;
+  motifs?: Partial<MethodologyConfig["motifs"]>;
 }): MethodologyConfig {
   return deepFreeze({
     ...base,
     accuracyMode: patch.accuracyMode ?? base.accuracyMode,
     bands: { ...base.bands, ...patch.bands },
     mate: { ...base.mate, ...patch.mate },
+    motifs: { ...base.motifs, ...patch.motifs },
     great: { ...base.great, ...patch.great },
     brilliant: { ...base.brilliant, ...patch.brilliant },
   });
