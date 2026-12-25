@@ -246,7 +246,8 @@ export interface MotifTag {
   evidence: {
     squares?: string[];        // squares involved: attacked, threatened, the king, the target of a capture
     moveSan?: San;             // the move that matters: the forking or capturing move, or the move that created the threat
-    line?: San[];              // the confirming engine line, replayed with chess.js, starting where the evidence says
+    line?: San[];              // the confirming engine line, replayed with chess.js
+    lineStart?: "before" | "after"; // where `line` starts: the position before the played move (missed_* tags) or after it (the others)
     pvPly?: number;            // 1-based ply in that line where the cost shows
     mateIn?: number;           // allowed_mate / missed_mate: the mate distance
     opening?: { eco: string; name: string }; // opening_deviation: the deepest named position before the move

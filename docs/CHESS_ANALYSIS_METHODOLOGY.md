@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Methodology **v1.1.0** (implemented in Phase 3; 1.0.0 clarified 2026-11-13, 1.1.0 on 2026-12-04). **1.2.0**, which adds motif tags and changes no label, is planned for Phase 4 Stage 3. |
+| Status | Methodology **v1.2.0** (1.0.0 and 1.1.0 implemented in Phase 3; 1.2.0 in Phase 4 Stage 3 adds motif tags and changes no label) |
 | Date | 2026-11-03, revised 2026-11-13 |
 | Principle | Every number shown to the user is produced by the rules in this document, from Stockfish output. Nothing is estimated by an LLM. |
 
@@ -319,7 +319,7 @@ export const LICHESS_ACCURACY_V1 = {
 } as const;
 
 export const METHODOLOGY_V1 = {
-  version: "1.1.0",
+  version: "1.2.0",
   accuracyMode: "default",                // "default" | "lichessCompat"; the app always uses "default"
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
   mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },      // mirrored per rule, see §5.4
@@ -328,6 +328,7 @@ export const METHODOLOGY_V1 = {
   brilliant: { minSacrifice: 2, minPersistPlies: 4, minWa: 50, maxWb: 90, bestWithin: 1.0, enabled: true }, // experimental flag
   material: { p: 1, n: 3, b: 3, r: 5, q: 9 },                       // §5.11
   phases: { minMovesForPhaseAccuracy: 6, openingMaxPieces: 10, backRankSparse: 4, bookGuardMoves: 12, endgameMaxPieces: 6 },
+  motifs: { minLoss: 5, minLossStrict: 10, minSee: 2, minSwing: 2, missedCaptureWindow: 6, refutationWindow: 4, forkWindow: 4, lateCastlingAfterMove: 12, lateCastlingWindowPlies: 6, timeTroubleShare: 0.1, timeTroubleSeconds: 20 }, // AI_COACH_DESIGN §4 (from 1.2.0)
   openings: { source: "lichess-org/chess-openings", commit: "3ba6b20d31b2e6125cb0e6a2e792f400717d9d39" },
 } as const;
 ```
@@ -519,6 +520,6 @@ All constants are in the config and tested on fixture games with known phase bou
   - §5.5: a decided Mate lost no longer counts for Miss.
   - Accuracy, ACPL, phase accuracy and every Lichess comparison are unchanged (labels never feed them). Regression snapshots: only 02-blitz labels change, 36...Qf3 and 37. Qd2 from Inaccuracy to Best; the other nine change only `methodologyVersion` and `configHash`.
   - Not changed (owner decisions, same date): the blunder threshold stays at 20 Win% (U2); Great and Brilliant stay hidden by default.
-- 1.2.0 (planned, 2026-12-26; implemented in Phase 4 Stage 3, owner decision Q1). Minor: new derived data, no label rule change.
+- 1.2.0 (2026-12-26, Phase 4 Stage 3, owner decision Q1). Minor: new derived data, no label rule change.
   - Motif tags are derived with the review: `MoveAnalysis.motifs` is filled by `core/motifs` for the moves of both players (AI_COACH_DESIGN §4). The config gains a `motifs` section with the detector constants.
   - Labels, accuracy, ACPL, phase accuracy and every Lichess comparison do not change. The regression snapshots change only in `motifs`, `methodologyVersion` and `configHash`, and the change is listed per detector.

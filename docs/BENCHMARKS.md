@@ -179,3 +179,26 @@ Raw data: `docs/benchmarks/2026-12-04-review-node.json`. Target (O3): p95 ≤ 1 
 | synthetic-300 | 300 | 848.1 | 870.6 | 876.4 |
 
 **Within target.** A first run the same day, with other work on the machine, was noisier: 14-blitz 589.6 / 612.1 / 691.9 ms (still within target), 16-rapid 515.8 / 980.1 / 1196.5 ms. The second run, kept here, matches the 2026-11-25 numbers. The 1.1.0 rule change doesn't affect derivation cost.
+
+### 6.6 With motif tags (Phase 4 Stage 3, 2026-12-26, Node, same machine and harness)
+
+Raw data: `docs/benchmarks/2026-12-26-review-node-motifs.json`. Methodology 1.2.0 adds the motif detectors to `deriveReview`. Target (O3): p95 ≤ 1 s for the 207-ply game.
+
+| Game | Plies | Median | p95 | Max |
+|---|---|---|---|---|
+| 23-daily | 20 | 34.9 | 38.1 | 38.8 |
+| 07-bullet | 38 | 80.9 | 95.9 | 118.3 |
+| 06-blitz | 68 | 157 | 194.2 | 208.8 |
+| 02-blitz | 76 | 382.1 | 457.1 | 463.7 |
+| 21-daily | 86 | 234.5 | 298.3 | 302.4 |
+| 10-bullet | 133 | 549.7 | 631.6 | 651.6 |
+| 19-rapid | 134 | 311 | 363.6 | 391.9 |
+| 12-blitz | 139 | 366.3 | 427.2 | 437.4 |
+| 16-rapid | 160 | 517.2 | 603.5 | 662.4 |
+| **14-blitz** | **207** | **528.1** | **598.2** | **614.8** |
+| synthetic-300 | 300 | 1436.2 | 1901.7 | 2164.9 |
+
+**Within target:** the 207-ply game is 598 ms at p95 (506 ms before the detectors, §6.5), so they add about 90 ms. Single-run medians with the detectors on and off, on the same machine: 14-blitz 526 and 493 ms; the largest increase among the real games is 10-bullet, 592 and 314 ms.
+
+- **Why it is cheap:** a detector runs only on moves that lost at least 5 Win% (about one move in five or fewer), looks at the cheap facts first (does the engine's line capture, give check?) and only then runs SEE, and only on the squares the line touches. The first version, which scanned every piece with SEE and replayed lines with a full mate test at every step, took 1.8 s for the 207-ply game, and the benchmark did not finish in 10 minutes.
+- **`synthetic-300` is a stress test, not a game:** its scores are random, so nearly every move is a large loss and every detector runs on every move. It is not what the target measures.
