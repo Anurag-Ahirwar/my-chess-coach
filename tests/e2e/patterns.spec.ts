@@ -42,10 +42,12 @@ test("counts only the games that are the player's and analysed, says how many it
   // Below ten games it shows no pattern, only how many more games are needed.
   await expect(page.getByTestId("no-patterns")).toContainText("Analyse 2 more games");
   await expect(page.getByTestId("claims")).toHaveCount(0);
+  // A colour transition caught half-way after switching the scheme is measured as low contrast (seen on CI).
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(results.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.id}: ${v.help} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   }
 });
 
