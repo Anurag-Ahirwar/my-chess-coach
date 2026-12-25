@@ -51,7 +51,7 @@ const MoveCell = memo(function MoveCell({ ply, label, isCurrent, onSelect }: { p
         aria-current={isCurrent ? "true" : undefined}
         aria-label={`${ply.color === "w" ? "White" : "Black"}: ${ply.san}`}
         aria-describedby={label ? labelId : undefined}
-        className="min-w-0 flex-1 rounded px-2 py-1 text-left font-mono text-sm"
+        className="shrink-0 grow rounded px-2 py-1 text-left font-mono text-sm"
       >
         {ply.san}
       </button>

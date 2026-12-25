@@ -16,6 +16,7 @@ const STATUS_LABELS: Record<AnalysisViewStatus, string> = {
   incomplete: "Finished with failed positions",
   cancelled: "Stopped",
   failed: "Failed",
+  elsewhere: "Being analysed in another tab",
 };
 
 /**
@@ -36,6 +37,7 @@ export function AnalysisControls({ game }: { game: GameRecord }) {
 
   const current = view && view.gameId === game.id && view.preset === preset ? view : undefined;
   const running = current?.status === "running" || current?.status === "pending";
+  const elsewhere = current?.status === "elsewhere";
   const analysis = current?.analysis;
   const total = analysis?.totalCount ?? game.plies.length + 1;
   const done = analysis?.completedCount ?? 0;
@@ -100,13 +102,20 @@ export function AnalysisControls({ game }: { game: GameRecord }) {
           <span className="font-medium" data-testid="analysis-status">
             {STATUS_LABELS[current?.status ?? "none"]}
           </span>
-          <span className="text-muted" data-testid="analysis-progress">
-            {" "}
-            · {done} / {total} positions
-          </span>
+          {!elsewhere && (
+            <span className="text-muted" data-testid="analysis-progress">
+              {" "}
+              · {done} / {total} positions
+            </span>
+          )}
           {failedCount > 0 && <span className="text-danger"> · {failedCount} failed</span>}
         </p>
-        <progress className="h-2 w-full" max={total} value={done} aria-label="Analysis progress" />
+        <progress className="h-2 w-full" max={total} value={done} aria-label="Analysis progress" hidden={elsewhere} />
+        {elsewhere && (
+          <p className="text-muted" data-testid="analysis-elsewhere">
+            This game is being analysed in another tab of this browser. The result appears here when that analysis finishes; you don't need to reload.
+          </p>
+        )}
         {current?.reused && <p className="text-muted">Showing the saved analysis — no engine work was needed.</p>}
         {current?.status === "saved" && done < total && <p className="text-muted">A partial analysis is saved; resuming analyses only the missing positions.</p>}
         {failedCount > 0 && !running && (

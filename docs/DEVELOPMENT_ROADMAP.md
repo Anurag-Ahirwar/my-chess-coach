@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 in progress** on branch `phase-3`: Stages 1 and 2 accepted; Stage 3 done (methodology 1.1.0). Acceptance record: 26 of 27 PASS, 1 PENDING (the owner's review of the phase fixtures). Awaiting the owner's acceptance and approval to merge. Not merged. |
+| Status | v0.5 — **Phase 1 accepted**: follow-ups F1 and F2 are both closed. **Phase 2 accepted**: 16 of 16 acceptance items PASS, CI green in all jobs, merged into `main` on 2026-11-11 (`4b3fcbb`). **Phase 3 merged into `main`** on 2026-12-07 (merge commit `25abc91`, methodology 1.1.0). Acceptance record: 26 of 27 PASS, 1 PENDING (item 7, the owner's review of the phase fixtures). |
 | Date | 2026-11-03 |
 
 ---
@@ -252,7 +252,7 @@ Implemented on branch `phase-2` in four commits (Stages 1–4). The approved Sta
 
 #### Phase 3 acceptance record (2026-12-04)
 
-**Overall: 26 of 27 items PASS, 1 PENDING (item 7: the owner's review of the phase-boundary fixtures, O2).** Code at `bd6461d`: CI run [47289800006](https://github.com/Anurag-Ahirwar/my-chess-coach/actions/runs/47289800006) is green in all four jobs. Methodology **1.1.0**. Merging `phase-3` into `main` awaits the owner's approval. Status meanings: [TESTING_STRATEGY §7](TESTING_STRATEGY.md#7-acceptance-status).
+**Overall: 26 of 27 items PASS, 1 PENDING (item 7: the owner's review of the phase-boundary fixtures, O2).** Code at `bd6461d`: CI run [47289800006](https://github.com/Anurag-Ahirwar/my-chess-coach/actions/runs/47289800006) is green in all four jobs. Methodology **1.1.0**. Merged into `main` on 2026-12-07 as `25abc91` (merge commit; the branch `phase-3` was then deleted), with item 7 still PENDING. Status meanings: [TESTING_STRATEGY §7](TESTING_STRATEGY.md#7-acceptance-status).
 
 | # | Definition of Done | Status | Evidence |
 |---|---|---|---|
@@ -405,4 +405,4 @@ M1 (a usable free reviewer) is about 12–19 days in.
 
 ## 7. Immediate next step
 
-Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). Phase 3 Stage 3 is done: the acceptance record (§ Phase 3) has 26 of 27 items PASS and 1 PENDING (the owner's review of the phase fixtures). **Next: the owner's acceptance of Phase 3, then, with explicit approval, the merge of `phase-3` into `main`.**
+Phase 1 is accepted: F1 (Firefox E2E) closed on 2026-11-11 and F2 (the owner's own games) on 2026-11-13. Phase 2 passes all 16 acceptance items and was merged into `main` on 2026-11-11. Phase 3 Stages 1 and 2 are accepted on branch `phase-3` (§ Phase 3). Phase 3 Stage 3 is done: the acceptance record (§ Phase 3) has 26 of 27 items PASS and 1 PENDING (the owner's review of the phase fixtures). Phase 3 was merged into `main` on 2026-12-07 (`25abc91`), with item 7 (the owner's review of the phase fixtures) still PENDING. **Next: polish round 3.1 (small fixes found in testing), then Phase 4. On 2026-12-26 the owner changed the plan: Phase 4 becomes mistake patterns and practice (no AI), and the AI coach moves to Phase 5. The specs are updated before any Phase 4 code.**

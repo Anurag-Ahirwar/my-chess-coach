@@ -5,6 +5,7 @@ import type { AppDatabase } from "@/infra/storage/db";
 import { StorageError } from "@/infra/storage/errors";
 import { dexieRepositories, type AnalysisRepository } from "@/infra/storage/repositories";
 import { FakeSearcher, delayedLegalReply, legalReply } from "../../helpers/fakeSearcher";
+import { FakeLocks } from "../../helpers/fakeLocks";
 import { gameFromUci } from "../../helpers/games";
 import { testDatabase } from "../../helpers/storage";
 
@@ -142,13 +143,89 @@ describe("AnalysisController", () => {
     expect(second.gameId).toBe(other.id);
   });
 
-  it("refuses to run when another tab holds the lock for this analysis", async () => {
-    const game = await gameFromUci(["e2e4"]);
-    const searcher = new FakeSearcher();
-    const locks: LockManagerLike = { request: (_name, _options, callback) => callback(null) };
-    const result = await controller({ repo: repository(), searcher, locks }).instance.start(game, PRESETS.quick);
-    expect(result).toMatchObject({ status: "failed", error: "This game is already being analysed in another tab." });
-    expect(searcher.requests).toEqual([]);
+  // Polish 3.1 (owner, 2026-12-26): the old test here expected "failed" with an error message when another
+  // tab held the lock. The guard stays (one tab analyses a game at a time), but the second tab now says
+  // so ("elsewhere") and shows the result when the first tab lets go, instead of staying "Failed".
+  describe("another tab holds the lock for this analysis", () => {
+    it("does not run, says another tab is analysing it, and never reports a failure", async () => {
+      const game = await gameFromUci(["e2e4"]);
+      const searcher = new FakeSearcher();
+      const locks = new FakeLocks();
+      const { instance, states } = controller({ repo: repository(), searcher, locks });
+      const started = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(states.at(-1)?.status).toBe("elsewhere"));
+      expect(searcher.requests).toEqual([]);
+      expect(locks.waiting).toBe(1);
+      locks.release();
+      await started;
+      expect(states.map((s) => s.status)).not.toContain("failed");
+      expect(searcher.requests).toEqual([]);
+    });
+
+    it("shows the finished analysis the other tab saved, with no engine work, when that tab lets go", async () => {
+      const game = await game12();
+      const repo = repository();
+      const first = await controller({ repo, searcher: new FakeSearcher() }).instance.start(game, PRESETS.quick); // the "other tab"
+      const searcher = new FakeSearcher();
+      const locks = new FakeLocks();
+      const { instance, states } = controller({ repo, searcher, locks });
+      const started = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(states.at(-1)?.status).toBe("elsewhere"));
+      locks.release();
+      const final = await started;
+      expect(final).toMatchObject({ status: "saved", reused: true, late: true, analysisId: first.analysisId });
+      expect(final.analysis?.completedCount).toBe(13);
+      expect(final.error).toBeUndefined();
+      expect(searcher.requests).toEqual([]);
+    });
+
+    it("shows a partial analysis as saved, not reused, so it can be resumed", async () => {
+      const game = await game12();
+      const repo = repository();
+      const stopper = controller({ repo, searcher: new FakeSearcher((request, i) => delayedLegalReply(20 + 80 * i)(request)) }); // one position finishes every 80 ms
+      const stopped = stopper.instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(stopper.states.some((s) => (s.analysis?.completedCount ?? 0) >= 3)).toBe(true));
+      await stopper.instance.cancel();
+      await stopped;
+      const locks = new FakeLocks();
+      const { instance, states } = controller({ repo, searcher: new FakeSearcher(), locks });
+      const started = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(states.at(-1)?.status).toBe("elsewhere"));
+      locks.release();
+      const final = await started;
+      expect(final.status).toBe("saved");
+      expect(final.reused).toBe(false);
+      expect(final.analysis!.completedCount).toBeGreaterThanOrEqual(3);
+      expect(final.analysis!.completedCount).toBeLessThan(13);
+    });
+
+    it("shows a saved state without an analysis when the other tab saved nothing", async () => {
+      const game = await gameFromUci(["e2e4"]);
+      const locks = new FakeLocks();
+      const { instance, states } = controller({ repo: repository(), searcher: new FakeSearcher(), locks });
+      const started = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(states.at(-1)?.status).toBe("elsewhere"));
+      locks.release();
+      const final = await started;
+      expect(final.status).toBe("saved");
+      expect(final.analysis).toBeUndefined();
+    });
+
+    it("stops waiting when cancelled, and a restart waits again", async () => {
+      const game = await gameFromUci(["e2e4"]);
+      const locks = new FakeLocks();
+      const { instance, states } = controller({ repo: repository(), searcher: new FakeSearcher(), locks });
+      const first = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(locks.waiting).toBe(1));
+      await instance.cancel();
+      expect(await first).toMatchObject({ status: "cancelled" });
+      expect(locks.waiting).toBe(0);
+      const second = instance.start(game, PRESETS.quick);
+      await vi.waitFor(() => expect(locks.waiting).toBe(1));
+      expect(states.filter((s) => s.status === "elsewhere")).toHaveLength(2);
+      locks.release();
+      expect((await second).status).toBe("saved");
+    });
   });
 
   it("takes a lock named after the analysis when locks are available", async () => {
