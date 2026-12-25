@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft v0.2 — Phase 0, revised after owner review |
-| Date | 2026-11-03 |
+| Status | Draft v0.3 — revised 2026-12-26 for the roadmap change: patterns and practice (Phase 4, no AI) come before the coach (Phase 5) |
+| Date | 2026-11-03 (revised 2026-12-26) |
 | Depends on | [CHESS_ANALYSIS_METHODOLOGY](CHESS_ANALYSIS_METHODOLOGY.md), [DATA_MODELS](DATA_MODELS.md) |
 
 ---
@@ -11,6 +11,8 @@
 ## 1. Purpose and guardrails
 
 The coach turns **verified engine facts** into explanations a human can learn from. It is the main differentiator, and also the main source of risk, because LLMs write confident, fluent prose about chess that is often wrong.
+
+**Which part is built when** (roadmap §1.1, owner decision 2026-12-26). **Phase 4** builds the deterministic part: the motif detectors (§4), the recurring-weakness statistics and their gates (§11, steps 1 to 4) and the training plan built and ranked by code (§12.1). It needs no key and no LLM. **Phase 5** builds the coach on top of it: the LLM provider, the validator, explanations (§3, §5 to §9), key moments (§10), and the narration of the patterns and the phrasing of the plan (§11 step 5, §12).
 
 **Hard rules**
 
@@ -93,22 +95,57 @@ Notes:
 
 ## 4. Deterministic motif detection (`core/motifs`)
 
-Pattern detection belongs in code. Each detector returns a tag **with evidence** (squares, the move, the PV ply), or nothing.
+Pattern detection belongs in code. Each detector returns a tag **with evidence** (squares, the move, the line), or nothing. The Phase 4 set below is built first and works without any AI (roadmap Phase 4); the coach (Phase 5) reuses the same tags.
 
-| Motif id | Detection rule (summary) | Phase |
+### 4.1 Rules that apply to every detector
+
+1. **Never guess.** If an input is missing (no engine line, a failed or missing position, no clock), the detector emits nothing.
+2. **Both colours at derivation; the owner's moves in every view.** Detectors run for the moves of both players while a review is derived, so a cached review does not depend on the username (decision E1). `MotifTag.side` is the colour of the player who made the move. The review's move panel and the patterns use only the owner's tags.
+3. **Cost rule.** A tag is emitted only if the move cost something: a Win% loss `W` ≥ 5 (Inaccuracy or worse), or ≥ 10 (Mistake or worse) where the rule below says so. The two mate motifs use the label severity instead, because Win% saturates at mate. No "habit" is ever flagged when it cost nothing.
+4. **The engine confirms the tag.** Static facts (SEE, attacks, mate in one, all from chess.js on the actual position) must be confirmed by the engine's own line, replayed with chess.js. The **refutation line** is the engine's line at *P′* (the opponent moves first); the **best line** is the stored line at *P* that starts with the engine's best move (methodology §5.3, decision M9).
+5. **One tactical tag per move** (§4.3). Context tags may share the move.
+6. **Deterministic.** The same review input always gives the same tags. Every line is replayed from UCI with chess.js.
+
+**Definitions.** *P* is the position before the move and *P′* after it. "The owner" below means the player who made the move being tagged. Points: pawn 1, knight 3, bishop 3, rook 5, queen 9; kings count 0 (methodology §5.11). The **balance** is the owner's material minus the opponent's. `see(P′, s)` is the SEE of methodology §5.11 for the opponent starting captures on square *s* of *P′*: the material (≥ 0) the opponent wins there. "The opponent's first two moves" are plies 1 and 3 of the refutation line; "the owner's first two moves" of the best line are its plies 1 and 3. The constants (5, 10, 2, 6, 12, 20 s, 10%) are part of the methodology config (`motifs`, from version 1.2.0).
+
+### 4.2 The Phase 4 detectors
+
+| Motif id | Detection rule | Cost gate |
 |---|---|---|
-| `hanging_piece` | After the played move, a mover piece has SEE < 0, and the opponent's PV captures it within 2 plies | P1 |
-| `missed_capture` | `best1` is a capture, and the PV nets ≥ 2 points of material within 6 plies | P1 |
-| `allowed_mate` / `missed_mate` | From the mate rules in the methodology (mate allowed / mate lost), including mate distance | P1 |
-| `fork` / `missed_fork` | In the refutation (or best) PV, a move attacks ≥ 2 enemy pieces worth more than the attacker, or king + piece, and material changes hands within 4 plies | P1 |
-| `back_rank` | A mating PV whose final move is on the back rank, with the king's escape squares blocked by its own pawns | P2 |
-| `pin` / `skewer` | Line-piece geometry: a valuable piece is behind the attacked piece on the same ray, and the PV exploits it | P2 |
-| `promotion` | The PV contains a promotion that decides the evaluation swing | P2 |
-| `king_safety` | Pawn-shield moves in front of a castled king, or a king left uncastled after move 12 with central files open, followed by a ≥ 10 Win% drop within 6 plies | P2 |
-| `time_trouble` | Mover has < 10% of initial time, or < 20 s, when making a Mistake or worse (needs `%clk`) | P1 |
-| `opening_deviation` | First non-book move that loses ≥ 5 Win% | P1 |
+| `allowed_mate` | The mate rule "Mate allowed" fired (methodology §5.4) and the position was not already decided (reason `mate:allowed` without `mate:decided`; the 1.1.0 rule). Evidence: the mate distance after the move, the score before. | The rule's minimum severity (Mistake or Blunder) |
+| `missed_mate` | "Mate lost" fired and the position was not decided (`mate:lost` without `mate:decided`). Evidence: the mate distance before the move, the best line. | The rule's minimum severity |
+| `bad_capture` | The move is a capture, and `net = value of the captured piece (+8 if it promotes) − see(P′, to-square)` is ≤ −2, and within the opponent's first two moves of the refutation line the owner's balance is at least 2 below its value in *P*. Evidence: the capture, the square, the net. | `W` ≥ 5 |
+| `ignored_threat` | The **threats** of a position (with the opponent to move) are the owner's non-king pieces on squares *s* with `see ≥ 2`, plus "the opponent has mate in one" (a legal opponent move that checkmates). Let *T₀* be the threats two plies before *P* (the position after the owner's previous move) and *T₁* the threats of the null-move position of *P* (methodology §5.11; not defined, so no tag, when the owner is in check at *P*). The opponent's last move **created** a threat if *T₁* has one that *T₀* does not. Tag if: a created threat exists; it is still there in *P′* (the same square still has `see ≥ 2`, or mate in one is still available); and the first move of the refutation line carries it out (a capture on that square, or the mating move). Evidence: the square or "mate in one", the opponent's move that created it, the first refutation move. No extra engine searches. | `W` ≥ 10 |
+| `hanging_piece` | After the move, an owner non-king piece on square *s* (not the piece that just captured; that is `bad_capture`) has `see(P′, s) ≥ 2`, and one of the opponent's first two refutation moves captures on *s*. A threat the opponent's last move created is `ignored_threat`, not this. Evidence: the square, the capturing move. | `W` ≥ 5 |
+| `missed_capture` | The best line's first move is a capture, the owner's balance after its first 6 plies is at least 2 above its value in *P*, and the owner played something else. Evidence: the capture, the line. | `W` ≥ 5 |
+| `fork` | In the refutation line, one of the opponent's first two moves puts a piece *X* on a square from which it attacks (chess.js `attackers`) at least two owner pieces that are each worth more than *X* (the king counts as worth more than anything, so a check plus a more valuable piece is a fork), and the owner's balance falls by at least 2 within the next 4 plies. Evidence: the forking move, the squares attacked. | `W` ≥ 5 |
+| `missed_fork` | The same pattern for the owner in the best line (the owner's first two moves), where the owner's balance rises by at least 2 within the next 4 plies, and the owner played something else. | `W` ≥ 5 |
+| `late_castling` | Standard start position only; once per game per player. After the owner's 12th move the king is still on its start square (e1 or e8), and the owner has no pawn on the d-file or none on the e-file (open or half-open for the owner), and within the next 6 plies the owner makes a move with `W` ≥ 10 whose refutation line contains a check to the owner's king in its first 4 plies, or whose *P′* score is a forced mate against the owner. The first such move is tagged. Evidence: the king's square, the file, the move, the check or mate. | `W` ≥ 10 |
+| `opening_deviation` | The owner's first move that leaves the opening book (the position after it is not in the bundled opening index, methodology §5.8), if the position before it is still in the opening phase (methodology §7) and the move has `W` ≥ 5. Evidence: the deepest named position reached before the move (ECO and name), the move played, and the book moves at *P* (the legal moves whose resulting position is in the index). Grouped by opening and colour in the patterns view. | `W` ≥ 5 |
+| `time_trouble` | Live games with clocks only (daily games and PGNs without `%clk` give nothing). The owner makes a Mistake or worse while having less than 10% of the initial time, or less than 20 s, **before** the move (the clock after the owner's previous move; the initial time for the first move). Evidence: the seconds left and their share of the initial time. | `W` ≥ 10 |
 
-Each detector has unit tests with positive and negative fixture positions. A detector that cannot run (e.g. no PV) emits nothing. It never guesses.
+### 4.3 Attribution: one tactical tag per move
+
+The **tactical** tags are, in this order of precedence: `allowed_mate`, `missed_mate`, `bad_capture`, `ignored_threat`, `hanging_piece`, `fork`, `missed_fork`, `missed_capture`. A move carries at most one of them, the first that applies, so its Win% loss is counted once in the ranking. The **context** tags (`late_castling`, `opening_deviation`, `time_trouble`) are independent of this order: a move can carry one tactical and one context tag, and its lost Win% then appears under both patterns. The Patterns page says so, and shows the share of all lost Win% that no pattern covers (decision E3).
+
+### 4.4 Later set
+
+| Motif id | Detection rule (summary) | Set |
+|---|---|---|
+| `back_rank` | A mating PV whose final move is on the back rank, with the king's escape squares blocked by its own pawns | Later (roadmap Phase 6, only if Phase 4 data shows a need) |
+| `pin` / `skewer` | Line-piece geometry: a valuable piece is behind the attacked piece on the same ray, and the PV exploits it | Later |
+| `promotion` | The PV contains a promotion that decides the evaluation swing | Later |
+| `king_safety` | Pawn-shield moves in front of a castled king, followed by a ≥ 10 Win% drop within 6 plies. (The uncastled-king part became `late_castling`.) | Later |
+
+### 4.5 Versioning, display and tests
+
+- **Versioning (decision Q1).** Motif tags are part of `GameReview` and are cached with it, so a motif rule change bumps the methodology minor version (1.2.0 introduces them; labels, accuracy and ACPL do not change) and cached reviews are derived again. Hiding a detector in the UI is display-only and needs no new version.
+- **Hidden detectors.** A detector whose precision, judged by the owner on a sample of 10 of their own tags, is below 8 of 10 is hidden in the UI (not deleted) until fixed. The decision is recorded in the roadmap.
+- **Tests.** Each detector has positive and negative fixture positions (at least 2 each), including the obvious false positives: a deliberate sacrifice, a desperado capture, an even trade, a threat that was already there, a king that is safe uncastled. Each has a mirror test (flip colours, same tag) and a test that it emits nothing when its inputs are missing. A detector that cannot run (no line, no clock) never guesses.
+
+### 4.6 Rejected: "not using pawns enough"
+
+Rejected as a pattern (owner decision, 2026-12-26). It is a style statistic, not an engine-verified mistake: there is no move that cost something and no evidence a player can open. It may appear later only as a neutral statistic, never as a weakness.
 
 ## 5. Provider abstraction
 
@@ -155,15 +192,15 @@ export type CoachResult<T> =
 
 ### 5.1 Vendor adapters
 
-**Implementation scope:** Phase 4 implements the **Gemini adapter only**. The `LLMProvider` interface, the `provider` fields in stored records and the settings model stay provider-independent from day one. The Claude and OpenAI adapters are **deferred** until the Gemini coach has passed its Phase 4 exit criteria and the prompts, schemas and validator are stable (roadmap Phase 4b). This keeps the first round of prompt tuning to a single provider's behaviour.
+**Implementation scope:** Phase 5 implements the **Gemini adapter only**. The `LLMProvider` interface, the `provider` fields in stored records and the settings model stay provider-independent from day one. The Claude and OpenAI adapters are **deferred** until the Gemini coach has passed its Phase 5 exit criteria and the prompts, schemas and validator are stable (roadmap Phase 5b). This keeps the first round of prompt tuning to a single provider's behaviour.
 
 | Provider | Status | Structured-output mechanism | Browser access | Notes |
 |---|---|---|---|---|
-| Gemini | **Phase 4** | `responseMimeType: "application/json"` + response schema | API key works from the browser | Free tier suits personal use; verify current free-tier limits and model IDs at implementation time |
-| Claude | Deferred (Phase 4b) | Forced tool use (a single tool whose input schema is ours), or native structured outputs | Requires the `anthropic-dangerous-direct-browser-access` header (SDK `dangerouslyAllowBrowser`) | Current models include `claude-haiku-5-5` and `claude-sonnet-5-5`. Re-check at Phase 4b. |
-| OpenAI | Deferred (Phase 4b) | JSON Schema response format in strict mode | SDK `dangerouslyAllowBrowser: true` | Pick a current small model at Phase 4b |
+| Gemini | **Phase 5** | `responseMimeType: "application/json"` + response schema | API key works from the browser | Free tier suits personal use; verify current free-tier limits and model IDs at implementation time |
+| Claude | Deferred (Phase 5b) | Forced tool use (a single tool whose input schema is ours), or native structured outputs | Requires the `anthropic-dangerous-direct-browser-access` header (SDK `dangerouslyAllowBrowser`) | Current models include `claude-haiku-5-5` and `claude-sonnet-5-5`. Re-check at Phase 5b. |
+| OpenAI | Deferred (Phase 5b) | JSON Schema response format in strict mode | SDK `dangerouslyAllowBrowser: true` | Pick a current small model at Phase 5b |
 
-To keep Phase 4b cheap, the following are written provider-independently in Phase 4: the adapter contract tests (§14), the `LLMProvider` mock, and the error taxonomy (`auth`, `rate_limit`, `timeout`, `bad_response`, `network`).
+To keep Phase 5b cheap, the following are written provider-independently in Phase 5: the adapter contract tests (§14), the `LLMProvider` mock, and the error taxonomy (`auth`, `rate_limit`, `timeout`, `bad_response`, `network`).
 
 - Model IDs live in a user-editable list, with no hardcoded assumptions beyond defaults.
 - The SDKs are lazily imported, so unused providers add no bundle weight.
@@ -351,7 +388,7 @@ Other moves are explained only when the user asks.
 
 ## 11. Recurring-weakness detection
 
-This is code first. The LLM only narrates.
+This is code first. The LLM only narrates. Phase 4 builds steps 1 to 4 and shows the result without any LLM; the narration in step 5 is Phase 5.
 
 1. **Aggregate** motif tags and labels across all stored analyses of the user's games (`core/stats`). Track: count, number of distinct games, rate per game, rate per 100 moves, and the phase and time class split.
 2. **Gate on evidence.** A claim's confidence level determines whether it can be shown:
@@ -364,9 +401,17 @@ This is code first. The LLM only narrates.
 
 3. Every claim carries **evidence**: a list of `(gameId, ply)` the user can click through.
 4. **Comparisons over time** (improving / worsening) need at least 10 games in each compared window. Otherwise we show the counts without trend wording.
-5. The LLM receives only claims at Emerging or Established, with their counts, and writes the narrative (`PatternNarrative`). It cannot add patterns: the validator checks that every motif mentioned is in the supplied list.
+5. (Phase 5.) The LLM receives only claims at Emerging or Established, with their counts, and writes the narrative (`PatternNarrative`). It cannot add patterns: the validator checks that every motif mentioned is in the supplied list.
 
 Time management is analysed only for games that have `%clk` data, and the gating counts only those games.
+
+**Clarifications (owner, 2026-12-26; no gate is changed).**
+
+- **Which games count.** The owner's games only (the game has a player whose name matches the configured username, ignoring case), standard chess, every time class unless the page's filter says otherwise, rated and casual, with at least 5 moves by the owner. When a game has several analyses, the strongest complete one is used (Deep, then Standard, then Quick). The gates are evaluated on the games that pass the filter, so a filter can lower a level. Games that do not match the username are excluded and counted on the page.
+- **A gap in the table.** With at least 10 games, a motif in at least 3 games but with only 3 or 4 occurrences is neither "Insufficient" as the table is worded nor "Emerging". It is treated as **Insufficient**: not shown. Emerging therefore needs all three of: at least 10 games, the motif in at least 3 games, and at least 5 occurrences.
+- **The Wilson input.** "The per-game rate" for the Wilson bound is the share of games that contain the motif at least once (*k* games with it out of *n* games), with z = 1.645 (90%). It is computed on the games in the gate, not on occurrences. Exact boundaries: Established needs *n* ≥ 25, *k* ≥ 8 and the bound ≥ 0.15, which at 25 games is *k* ≥ 8, at 50 games *k* ≥ 12, at 100 games *k* ≥ 21 and at 200 games *k* ≥ 39. The boundary tests are 9/10 games, 2/3 games, 4/5 occurrences and 24/25 games.
+- **"Analyse N more games."** With fewer than 10 analysed games the page says "Analyse N more games to see patterns", where N is 10 minus the games analysed. With 10 or more games and nothing at Emerging or above it says "No repeated pattern found in your n games yet". It shows no per-motif count below the gates and never projects a number of games.
+- **Ranking and evidence.** Patterns are ranked by **total Win% lost** (the sum of `W` over the tagged moves, §4.3), not by count; ties by count, then by motif id. Every claim lists its evidence as `(gameId, ply)` pairs, newest game first, and each opens the review at that move. The UI calls Emerging "Possible pattern" and Established "Recurring weakness".
 
 ## 12. Personalised training plan
 
@@ -374,12 +419,24 @@ Drill sources, all grounded in stored data:
 
 | Drill type | Source | Example |
 |---|---|---|
-| **Retry your mistake** | The mistake library (the user's own positions), scheduled with simple spaced repetition (correct → interval ×2; wrong → reset) | "Find the move you missed against X on 12 Oct" |
+| **Retry your mistake** (Phase 6) | The mistake library (the user's own positions), scheduled with simple spaced repetition (correct → interval ×2; wrong → reset) | "Find the move you missed against X on 12 Oct" |
 | **Themed external practice** | Map motif → Lichess puzzle theme URL (e.g. `fork`, `hangingPiece`, `backRankMate`, `mateIn2`) | "10 fork puzzles" (link only, no scraping) |
 | **Opening repair** | `opening_deviation` positions where the user leaves theory and loses ≥ 5 Win%, repeated across games | "In the Italian with Black you play …Nd4 early. Review the main line." |
 | **Endgame focus** | Endgame-phase accuracy compared with the player's other phases (gated as in §11) | "Rook endgames: practise the Lucena and Philidor positions" |
 
 The LLM's job is to **prioritise and phrase** a plan of 3–5 items from a supplied list of candidate drills. The schema requires each item to reference a candidate drill id. Ids that don't exist are rejected.
+
+### 12.1 Phase 4: the plan is built and ranked by code (no LLM)
+
+In Phase 4 (roadmap) the training plan is built and ranked entirely by code, from the patterns at Emerging or Established (§11), in the order of the ranking (total Win% lost). It needs no key. The LLM does not take part until Phase 5, where it only prioritises and phrases a plan from the same candidate list (§12 above). Phase 4 has no spaced repetition: "retry this mistake" with a schedule is Phase 6.
+
+| Candidate drill | Built from |
+|---|---|
+| **Your own positions** | For each pattern, the owner's positions where it happened, newest first, up to 5 shown. "Find the better move": the position is shown, the owner chooses to reveal the engine's move and line. Nothing is scored. |
+| **Themed puzzles** | A fixed mapping from motif to a Lichess puzzle theme link (below). Plain links; no scraping and no API calls. |
+| **Opening repair** | When `opening_deviation` repeats in the same opening and colour: the move where the owner leaves theory, and the book moves at that point (from the tag's evidence). |
+
+**Themed-puzzle mapping (proposed 2026-12-26; every page below returned HTTP 200 that day, and each link is checked again when the mapping is built).** `hanging_piece` and `missed_capture`: `hangingPiece`. `missed_mate`: `mateIn1`, `mateIn2`, `mateIn3`. `allowed_mate`: `defensiveMove`. `fork` and `missed_fork`: `fork`. `ignored_threat`: `defensiveMove`. `late_castling`: `exposedKing`. `opening_deviation`: `opening`. `bad_capture` and `time_trouble` have no matching theme, so they show the owner's own positions only rather than a misleading link. Links have the form `https://lichess.org/training/<theme>`.
 
 ## 13. Privacy and transparency
 
@@ -390,7 +447,7 @@ The LLM's job is to **prioritise and phrase** a plan of 3–5 items from a suppl
 ## 14. Evaluating the coach
 
 - **Golden set:** about 30 fixed `CoachFacts` moments covering each label, motif and level.
-- **Automated checks per provider/model** (Gemini only in Phase 4):
+- **Automated checks per provider/model** (Gemini only in Phase 5):
   - validator pass rate on the first try (target ≥ 95%);
   - the reasons for rejection, broken down by check;
   - latency;
