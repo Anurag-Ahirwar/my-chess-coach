@@ -3,6 +3,7 @@ import type { AnalysisSettings } from "@/core/engine/types";
 import type { GameRecord } from "@/core/game/types";
 import type { AnalysisRepository } from "@/infra/storage/repositories";
 import { STORAGE_WAIT_MS, isSlowStorage, withinStorageWait } from "../storage";
+import type { JobPriority } from "@/infra/engine/enginePool";
 import { analyzeGame, type AnalysisRun, type PositionSearcher } from "./analyzeGame";
 
 export type AnalysisJobStatus =
@@ -54,6 +55,8 @@ export interface AnalysisControllerDeps {
   now?: () => number;
   /** The limit on waiting for storage at the start and end of a run; storage carries on after it. */
   storageWaitMs?: number;
+  /** The engine pool queue for this controller's searches (batch analysis uses "batch"). */
+  priority?: JobPriority;
 }
 
 const SLOW_STORAGE = "Browser storage is slow: results are kept in memory and saved when it answers. Keep this tab open.";
@@ -238,6 +241,7 @@ export class AnalysisController {
         ...(existing ? { existing } : {}),
         signal,
         now: this.now,
+        ...(this.deps.priority ? { priority: this.deps.priority } : {}),
         onUpdate: (analysis) => {
           latest = analysis;
           this.emit({ ...base, status: "running", analysis, ...(saveProblem ? { error: saveProblem } : {}) });

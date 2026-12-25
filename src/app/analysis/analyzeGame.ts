@@ -48,6 +48,8 @@ export interface AnalyzeGameOptions {
   /** Called with the new analysis after every recorded position (persistence hooks in here). */
   onUpdate?: (analysis: RawAnalysis) => void;
   now?: () => number;
+  /** The engine pool queue to use: "review" (default), or "batch" for background work that must yield to the review. */
+  priority?: JobPriority;
 }
 
 const EXPECTED_ENGINE_NAME = /^Stockfish 19\b/;
@@ -105,7 +107,7 @@ export async function analyzeGame(game: GameRecord, settings: AnalysisSettings, 
             maxDepth: settings.maxDepth,
             multiPv: settings.multiPv,
           },
-          { priority: "review", ...(options.signal ? { signal: options.signal } : {}) },
+          { priority: options.priority ?? "review", ...(options.signal ? { signal: options.signal } : {}) },
         );
         const info = options.searcher.info;
         if (info?.name && !EXPECTED_ENGINE_NAME.test(info.name)) {

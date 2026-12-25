@@ -22,6 +22,10 @@ export interface Preferences {
   showExperimentalLabels: boolean;
   /** Show Chess.com's reported accuracy next to ours when the game has it (F4.7, decision U6). */
   showChesscomAccuracy: boolean;
+  /** Batch analysis (Phase 4): how many of the latest games to bring up to date (1 to 200). */
+  batchSize: number;
+  /** Batch analysis preset (decision Q2: Quick by default). */
+  batchPreset: "quick" | "standard";
 }
 
 interface PreferencesStore extends Preferences {
@@ -37,6 +41,8 @@ const DEFAULTS: Preferences = {
   workerCount: "auto",
   showExperimentalLabels: false,
   showChesscomAccuracy: false,
+  batchSize: 50,
+  batchPreset: "quick",
 };
 
 /** Reads saved preferences; storage may be unavailable (private mode, blocked site data). */
@@ -57,6 +63,8 @@ function load(): Preferences {
       workerCount: (["auto", 1, 2, 3, 4] as unknown[]).includes(saved.workerCount) ? saved.workerCount! : DEFAULTS.workerCount,
       showExperimentalLabels: typeof saved.showExperimentalLabels === "boolean" ? saved.showExperimentalLabels : DEFAULTS.showExperimentalLabels,
       showChesscomAccuracy: typeof saved.showChesscomAccuracy === "boolean" ? saved.showChesscomAccuracy : DEFAULTS.showChesscomAccuracy,
+      batchSize: typeof saved.batchSize === "number" && Number.isFinite(saved.batchSize) ? Math.min(200, Math.max(1, Math.round(saved.batchSize))) : DEFAULTS.batchSize,
+      batchPreset: saved.batchPreset === "standard" ? "standard" : "quick",
     };
   } catch {
     return DEFAULTS;
@@ -75,7 +83,7 @@ export const usePreferences = create<PreferencesStore>((set, get) => ({
   ...load(),
   update: (patch) => {
     set(patch);
-    const { theme, boardOrientation, chesscomUsername, analysisPreset, workerCount, showExperimentalLabels, showChesscomAccuracy } = get();
-    save({ theme, boardOrientation, chesscomUsername, analysisPreset, workerCount, showExperimentalLabels, showChesscomAccuracy });
+    const { theme, boardOrientation, chesscomUsername, analysisPreset, workerCount, showExperimentalLabels, showChesscomAccuracy, batchSize, batchPreset } = get();
+    save({ theme, boardOrientation, chesscomUsername, analysisPreset, workerCount, showExperimentalLabels, showChesscomAccuracy, batchSize, batchPreset });
   },
 }));

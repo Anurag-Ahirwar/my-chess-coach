@@ -4,8 +4,9 @@ import type { PresetName } from "@/core/engine/types";
 import type { GameRecord } from "@/core/game/types";
 import { usePreferences } from "../prefs";
 import { getRepositories, reportStorageError } from "../storage";
-import { AnalysisController, type AnalysisJobState, type LockManagerLike } from "./analysisController";
+import { AnalysisController, type AnalysisJobState } from "./analysisController";
 import { getEnginePool, resolvePoolSize } from "./engine";
+import { browserLocks } from "./locks";
 
 /**
  * What the debug view shows for the current game and preset:
@@ -33,12 +34,6 @@ interface AnalysisStore {
   start: (game: GameRecord, preset: PresetName) => Promise<void>;
   stop: () => Promise<void>;
 }
-
-const browserLocks = (): LockManagerLike | undefined => {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  if (!locks) return undefined;
-  return { request: (name, options, callback) => locks.request(name, options, callback) };
-};
 
 let controller: AnalysisController | undefined;
 let active: { gameId: string; preset: PresetName; request: number } | undefined;
