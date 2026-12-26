@@ -39,7 +39,8 @@ const SAMPLE = 10;
 const ONLY = new Set((process.env["VALIDATE_SAMPLE"] ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 const SEED = Number(process.env["VALIDATE_SEED"] ?? 20261227);
 const PIN = process.env["VALIDATE_FRESH"] === undefined;
-const PREMARKED = join(OUT, "patterns-premarked.md");
+// The owner's marks of the earlier samples, oldest first (a later mark of the same tag wins).
+const PREMARKED = ["patterns-premarked.md", "patterns-premarked-1.3.0.md"].map((f) => join(OUT, f));
 /** The section titles of the first review's file (the names the app used in 1.2.0), by detector. */
 const FIRST_REVIEW_TITLE: Partial<Record<MotifId, string>> = {
   allowed_mate: "Allowing a forced checkmate",
@@ -212,9 +213,9 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
     );
     // What the owner already judged in the first review, by game number and move, from the pre-marked file.
     const judged = new Map<string, string>();
-    if (ONLY.size > 0 && existsSync(PREMARKED)) {
+    for (const file of ONLY.size > 0 ? PREMARKED.filter((f) => existsSync(f)) : []) {
       let section = "";
-      for (const row of readFileSync(PREMARKED, "utf8").split("\n")) {
+      for (const row of readFileSync(file, "utf8").split("\n")) {
         const heading = /^### (.+)$/.exec(row);
         if (heading) section = heading[1]!.trim();
         const cells = row.split("|").map((c) => c.trim());
@@ -243,17 +244,19 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
       }
       // Unseen tags first, so the sample is as fresh as the data allows.
       const sample = [...shuffled.filter((t) => seen(t) === undefined), ...shuffled.filter((t) => seen(t) !== undefined)];
-      const fresh = sample.slice(0, SAMPLE).filter((t) => seen(t) === undefined).length;
-      if (ONLY.size > 0) push(`${pool.length} tags in all; ${Math.min(SAMPLE, sample.length)} listed, ${fresh} of them not judged before.`, "");
+      // A re-sample of a rare detector lists every tag when there are fewer than twice the sample size.
+      const size = ONLY.size > 0 && pool.length < 2 * SAMPLE ? pool.length : SAMPLE;
+      const fresh = sample.slice(0, size).filter((t) => seen(t) === undefined).length;
+      if (ONLY.size > 0) push(`${pool.length} tags in all; ${Math.min(size, sample.length)} listed, ${fresh} of them not judged before.`, "");
       push("| # | Game | Move | Whose | Played | Best | What the app says | Mark |", "|---|---|---|---|---|---|---|---|");
-      sample.slice(0, SAMPLE).forEach((t, n) => {
+      sample.slice(0, size).forEach((t, n) => {
         const move = t.game.review.moves[t.ply - 1]!;
         const tag = move.motifs.find((m) => m.id === id)!;
         const before = t.ply === 1 ? t.game.game.startFen : t.game.game.plies[t.ply - 2]!.fenAfter;
         const line = tag.evidence.line?.length ? ` Line: ${numberedLine(tag.evidence.lineStart === "before" ? before : t.game.game.plies[t.ply - 1]!.fenAfter, tag.evidence.line)}.` : "";
         const earlier = seen(t);
         push(
-          `| ${n + 1} | [G${t.gameNumber}](${t.url}) | ${moveNo(t.ply)} ${move.san} | ${t.owner ? "you" : "opponent"} | ${move.san} | ${move.bestMove?.san ?? "?"} | ${motifText(tag)}${line} Win% lost ${(move.winLoss ?? 0).toFixed(0)}. | ☐ Right ☐ Wrong${earlier ? ` (first review: ${earlier})` : ""} |`,
+          `| ${n + 1} | [G${t.gameNumber}](${t.url}) | ${moveNo(t.ply)} ${move.san} | ${t.owner ? "you" : "opponent"} | ${move.san} | ${move.bestMove?.san ?? "?"} | ${motifText(tag)}${line} Win% lost ${(move.winLoss ?? 0).toFixed(0)}. | ☐ Right ☐ Wrong${earlier ? ` (earlier sample: ${earlier})` : ""} |`,
         );
       });
       push("");

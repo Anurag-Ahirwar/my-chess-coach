@@ -191,7 +191,8 @@ export const allowedMate: Detector = (c) => {
   const score = c.after?.score;
   if (score?.kind !== "mate") return undefined;
   const mateIn = Math.abs(score.moves);
-  // 1.3.0: a deep mate is engine depth, not something a player can see, unless the move also cost a lot.
+  // 1.3.0/1.4.0: a mate in 2 or more in a position that was already bad is engine depth, not something a player can
+  // see, unless the move also cost a lot; only walking into a mate in 1 is tagged whatever it cost.
   if (mateIn > c.cfg.allowedMateMaxMoves && c.loss < c.cfg.minLossStrict) return undefined;
   const line = walkLine(c.fenAfter, c.after?.lines[0]?.pv ?? [], Math.min(2 * mateIn - 1, MATE_LINE_PLIES));
   return c.tag("allowed_mate", { mateIn, ...(line.length ? { line: sanOf(line, line.length), lineStart: "after" as const } : {}) });
