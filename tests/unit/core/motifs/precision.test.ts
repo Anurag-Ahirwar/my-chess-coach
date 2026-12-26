@@ -166,8 +166,8 @@ describe("opening_deviation: from 10% (decision of 2026-12-27)", () => {
 });
 
 describe("failed detectors are hidden from every display (decision of 2026-12-27), and stay computed", () => {
-  it("hides late_castling (3 of 6) and, until the owner approves a fresh sample, allowed_mate (6 of 10 on the re-sample); missed_capture and opening_deviation passed 10 of 10 and are shown", () => {
-    expect(HIDDEN_MOTIFS).toEqual(["late_castling", "allowed_mate"]);
+  it("hides only late_castling (3 of 6); allowed_mate, missed_capture and opening_deviation were approved by the owner and are shown", () => {
+    expect(HIDDEN_MOTIFS).toEqual(["late_castling"]);
   });
   it("is still detected, so showing it again needs no re-derivation", () => {
     expect(idsOf(lateCastling)).toContain("late_castling");

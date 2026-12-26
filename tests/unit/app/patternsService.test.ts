@@ -84,7 +84,7 @@ describe("the owner's statistics, read from storage", () => {
     expect(view.report).toMatchObject({ gamesAnalysed: 3, moreGamesNeeded: 7, claims: [], generatedAt: 5 });
     expect(view.practice).toEqual([]);
     expect(view.timeClasses).toEqual(["blitz"]);
-    // The owner's precision reviews (2026-12-27): late castling hidden; allowed_mate until a fresh sample is approved.
-    expect(HIDDEN_MOTIFS).toEqual(["late_castling", "allowed_mate"]);
+    // The owner's precision reviews (2026-12-27): late castling is the only detector hidden.
+    expect(HIDDEN_MOTIFS).toEqual(["late_castling"]);
   });
 });
