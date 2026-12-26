@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:f3b7f82be8bc8b8341b9c1511375ddf2",
  "rawAnalysisId": "pgn:f3b7f82be8bc8b8341b9c1511375ddf2|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.2.0",
- "configHash": "46def3601f54b9e2",
+ "methodologyVersion": "1.3.0",
+ "configHash": "19b7d5059d02c2d3",
  "accuracyMode": "default",
  "moves": [
   {
@@ -13109,21 +13109,24 @@
    "phase": "endgame",
    "motifs": [
     {
-     "id": "allowed_mate",
+     "id": "missed_capture",
      "side": "w",
      "confidence": "high",
      "evidence": {
-      "mateIn": 4,
-      "line": [
-       "Qb4",
-       "Ka2",
-       "h2",
-       "Ka1",
-       "h1=Q",
-       "Ka2",
-       "Qa8#"
+      "squares": [
+       "b3"
       ],
-      "lineStart": "after"
+      "moveSan": "Kxb3",
+      "line": [
+       "Kxb3",
+       "Kf2",
+       "Kc4",
+       "Ke3",
+       "Kd5",
+       "Kf4"
+      ],
+      "lineStart": "before",
+      "pvPly": 1
      }
     }
    ],

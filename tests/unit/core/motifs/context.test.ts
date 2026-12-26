@@ -26,7 +26,7 @@ describe("opening_deviation", () => {
   const italian = fromSan("e4 e5 Nf3 Nc6 Bc4 a6");
   // 1.e4 e5 2.Nf3 Nc6 3.Bc4 is theory (5 plies); Black's 3...a6 leaves it. 3...Bc5 and 3...Nf6 are theory.
   const blackLeaves: MotifCase = { moves: italian, test: 5, bookPlies: 5, bookSiblings: ["f8c5", "g8f6"], openingName: ["C50", "Italian Game"], winLoss: 12, phase: "opening" };
-  const whiteLeaves: MotifCase = { moves: fromSan("e4 e5 Nf3 Nc6 Bc4 Bc5 b4"), test: 6, bookPlies: 6, bookSiblings: ["c2c3", "d2d3"], openingName: ["C51", "Evans Gambit"], winLoss: 8, phase: "opening" };
+  const whiteLeaves: MotifCase = { moves: fromSan("e4 e5 Nf3 Nc6 Bc4 Bc5 b4"), test: 6, bookPlies: 6, bookSiblings: ["c2c3", "d2d3"], openingName: ["C51", "Evans Gambit"], winLoss: 12, phase: "opening" };
 
   it("the owner's first move out of the book, with the opening it left and the book moves", () => {
     const [tag] = tagsOf(blackLeaves);
@@ -42,9 +42,9 @@ describe("opening_deviation", () => {
   it("not when the opponent left the book first", () => {
     expect(idsOf({ moves: fromSan("e4 e5 Nf3 a6 Nc3"), test: 4, bookPlies: 3, winLoss: 12, phase: "opening" })).toEqual([]);
   });
-  it("not below 5% (4.99 no, 5 yes), nor outside the opening phase", () => {
-    expect(idsOf({ ...blackLeaves, winLoss: 4.99 })).toEqual([]);
-    expect(idsOf({ ...blackLeaves, winLoss: 5 })).toEqual(["opening_deviation"]);
+  it("not below 10% (9.99 no, 10 yes; 1.3.0 raised it from 5), nor outside the opening phase", () => {
+    expect(idsOf({ ...blackLeaves, winLoss: 9.99 })).toEqual([]);
+    expect(idsOf({ ...blackLeaves, winLoss: 10 })).toEqual(["opening_deviation"]);
     expect(idsOf({ ...blackLeaves, phase: "middlegame" })).toEqual([]);
   });
   it("not when the whole game is in the book, or when the move is Forced", () => {

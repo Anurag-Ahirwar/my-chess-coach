@@ -13,6 +13,10 @@ import { balanceAfter, checkpoint, sanOf, walkLine, type Step } from "./lines";
 import { hasMateInOne, ownerPieceAt, threatenedAt } from "./threats";
 import type { MotifTag } from "./types";
 
+/** The labels that count as "an Inaccuracy or worse" and "a Mistake or worse" (a Miss is a failed chance of Mistake severity or worse). */
+const INACCURACY_OR_WORSE: ReadonlySet<Label> = new Set<Label>(["inaccuracy", "mistake", "blunder", "miss"]);
+const MISTAKE_OR_WORSE: ReadonlySet<Label> = new Set<Label>(["mistake", "blunder", "miss"]);
+
 /** The engine verdict facts of one move that the detectors need (from the classification). */
 export interface MotifMove {
   label?: Label;
@@ -45,6 +49,29 @@ const ENGINE_LINE_PLIES = 6;
 const MATE_LINE_PLIES = 13;
 
 const value = (type: PieceType, v: MaterialValues): number => v[type === "k" ? "p" : type] * (type === "k" ? 0 : 1);
+
+/**
+ * Is the move at `i` the engine's own top choice? Its label says "engine:best", or it is the move the stored
+ * line before it starts with. Such a move is never a mistake to tag, however big a Win% drop two separate
+ * searches show (1.3.0: the owner's review found a time-trouble tag on the engine's best move).
+ */
+function playedEngineBest(input: MotifsInput, i: number): boolean {
+  const best = input.evals[i]?.bestMove;
+  return input.moves[i]?.reasons.includes("engine:best") === true || (best !== undefined && best === input.plies[i]?.uci);
+}
+
+/**
+ * The label gate of every detector (1.3.0): the move must carry a label of at least this severity, and not be
+ * the engine's best move; "inaccuracy" and "mistake" also need the Win% loss of their bands (minLoss, minLossStrict).
+ */
+export function severityGate(input: MotifsInput, i: number, level: "inaccuracy" | "mistake", costRule = true): boolean {
+  const move = input.moves[i];
+  if (!move?.label || playedEngineBest(input, i)) return false;
+  if (!(level === "inaccuracy" ? INACCURACY_OR_WORSE : MISTAKE_OR_WORSE).has(move.label)) return false;
+  if (!costRule) return true;
+  const cfg = input.config.motifs;
+  return (move.winLoss ?? 0) >= (level === "inaccuracy" ? cfg.minLoss : cfg.minLossStrict);
+}
 
 /** Everything the detectors know about one move, computed lazily and once. */
 export class MoveContext {
@@ -83,6 +110,16 @@ export class MoveContext {
 
   get ply(): Ply {
     return this.input.plies[this.i]!;
+  }
+
+  /** The label gate (see severityGate): label of at least this severity, not the engine's best move, and the band's cost. */
+  meets(level: "inaccuracy" | "mistake"): boolean {
+    return severityGate(this.input, this.i, level);
+  }
+
+  /** The label gate without the cost rule, for the mate detectors, whose labels come from the mate rules. */
+  labelAtLeastMistake(): boolean {
+    return severityGate(this.input, this.i, "mistake", false);
   }
 
   /** The played move replayed from the position before it. */
@@ -150,16 +187,18 @@ type Detector = (c: MoveContext) => MotifTag | undefined;
 const decided = (c: MoveContext) => c.reasons.includes("mate:decided");
 
 export const allowedMate: Detector = (c) => {
-  if (!c.reasons.includes("mate:allowed") || decided(c)) return undefined;
+  if (!c.reasons.includes("mate:allowed") || decided(c) || !c.labelAtLeastMistake()) return undefined;
   const score = c.after?.score;
   if (score?.kind !== "mate") return undefined;
   const mateIn = Math.abs(score.moves);
+  // 1.3.0: a deep mate is engine depth, not something a player can see, unless the move also cost a lot.
+  if (mateIn > c.cfg.allowedMateMaxMoves && c.loss < c.cfg.minLossStrict) return undefined;
   const line = walkLine(c.fenAfter, c.after?.lines[0]?.pv ?? [], Math.min(2 * mateIn - 1, MATE_LINE_PLIES));
   return c.tag("allowed_mate", { mateIn, ...(line.length ? { line: sanOf(line, line.length), lineStart: "after" as const } : {}) });
 };
 
 export const missedMate: Detector = (c) => {
-  if (!c.reasons.includes("mate:lost") || decided(c)) return undefined;
+  if (!c.reasons.includes("mate:lost") || decided(c) || !c.labelAtLeastMistake()) return undefined;
   const score = c.before?.score;
   if (score?.kind !== "mate") return undefined;
   const mateIn = Math.abs(score.moves);
@@ -173,7 +212,7 @@ export const missedMate: Detector = (c) => {
 // Captures and pieces left en prise
 
 export const badCapture: Detector = (c) => {
-  if (c.loss < c.cfg.minLoss) return undefined;
+  if (!c.meets("inaccuracy")) return undefined;
   const played = c.played;
   if (!played?.captured) return undefined;
   const gain = value(played.captured, c.values) + (played.promotion ? c.values.q - c.values.p : 0);
@@ -188,7 +227,7 @@ export const badCapture: Detector = (c) => {
 };
 
 export const ignoredThreat: Detector = (c) => {
-  if (c.loss < c.cfg.minLossStrict) return undefined;
+  if (!c.meets("mistake")) return undefined;
   const first = c.refutation[0];
   const previous = c.i >= 1 ? c.input.plies[c.i - 1] : undefined;
   if (!first || !previous) return undefined;
@@ -205,7 +244,7 @@ export const ignoredThreat: Detector = (c) => {
 };
 
 export const hangingPiece: Detector = (c) => {
-  if (c.loss < c.cfg.minLoss) return undefined;
+  if (!c.meets("inaccuracy")) return undefined;
   const line = c.refutation;
   const n = checkpoint(line.length, c.cfg.refutationWindow);
   if (n === 0) return undefined;
@@ -230,16 +269,21 @@ export const hangingPiece: Detector = (c) => {
 };
 
 export const missedCapture: Detector = (c) => {
-  if (c.loss < c.cfg.minLoss) return undefined;
+  if (!c.meets("inaccuracy")) return undefined;
   const line = c.bestLine;
   const first = line[0];
   if (!first?.captured || first.uci === c.ply.uci) return undefined;
-  // Capturing the same piece with a different piece is a worse capture, not a missed one.
-  if (c.played?.captured !== undefined && c.played.to === first.to) return undefined;
+  // 1.3.0: a move that was itself a capture (of the same piece with another piece, or of something else) is a
+  // different choice between captures, not a missed one: the owner's review found these wrong 4 times in 10.
+  if (c.played?.captured !== undefined) return undefined;
   const n = checkpoint(line.length, c.cfg.missedCaptureWindow);
   if (n === 0) return undefined;
   if (balanceAfter(c.fenBefore, line, n, c.owner, c.values) - c.balance(c.fenBefore) < c.cfg.minSwing) return undefined;
-  return c.tag("missed_capture", { squares: [first.to], moveSan: first.san, line: sanOf(line, n), lineStart: "before", pvPly: 1 });
+  // "Free" only if nobody takes the capturing piece back and the capture alone wins the points; otherwise the
+  // line needs a recapture and the words say "wins material" (1.3.0).
+  const immediate = balanceAfter(c.fenBefore, line, 1, c.owner, c.values) - c.balance(c.fenBefore);
+  const recapture = (line[1]?.captured !== undefined && line[1].to === first.to) || immediate < c.cfg.minSwing;
+  return c.tag("missed_capture", { squares: [first.to], moveSan: first.san, line: sanOf(line, n), lineStart: "before", pvPly: 1, ...(recapture ? { recapture: true } : {}) });
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -282,14 +326,14 @@ function findFork(c: MoveContext, startFen: Fen, line: readonly Step[], attacker
 }
 
 export const fork: Detector = (c) => {
-  if (c.loss < c.cfg.minLoss) return undefined;
+  if (!c.meets("inaccuracy")) return undefined;
   const found = findFork(c, c.fenAfter, c.refutation, c.opponent);
   if (!found) return undefined;
   return c.tag("fork", { squares: found.squares, moveSan: found.step.san, line: sanOf(c.refutation, found.end), lineStart: "after", pvPly: found.ply });
 };
 
 export const missedFork: Detector = (c) => {
-  if (c.loss < c.cfg.minLoss) return undefined;
+  if (!c.meets("inaccuracy")) return undefined;
   const line = c.bestLine;
   if (line[0]?.uci === c.ply.uci) return undefined;
   const found = findFork(c, c.fenBefore, line, c.owner);
@@ -305,7 +349,7 @@ export const TACTICAL_DETECTORS: readonly Detector[] = [allowedMate, missedMate,
 
 export const timeTrouble: Detector = (c) => {
   const control = c.input.timeControl;
-  if (control?.kind !== "live" || c.loss < c.cfg.minLossStrict) return undefined;
+  if (control?.kind !== "live" || !c.meets("mistake")) return undefined;
   const clockAfter = c.ply.clockSeconds;
   const before = c.i >= 2 ? c.input.plies[c.i - 2]!.clockSeconds : control.initialSeconds;
   if (clockAfter === undefined || before === undefined || control.initialSeconds <= 0) return undefined;
@@ -320,7 +364,8 @@ export function openingDeviation(input: MotifsInput): { index: number; tag: Moti
   const move = input.moves[i];
   const ply = input.plies[i];
   if (!ply || !move || move.winLoss === undefined || move.label === undefined || move.label === "forced") return undefined;
-  if (move.phase !== "opening" || move.winLoss < input.config.motifs.minLoss) return undefined;
+  // 1.3.0: from a Mistake (10% lost), not 5%: at the Quick setting 5 to 9% in the opening is mostly search noise.
+  if (move.phase !== "opening" || !severityGate(input, i, "mistake")) return undefined;
   const chess = new Chess(input.fens[i]);
   const bookMoves = chess
     .moves({ verbose: true })
@@ -362,7 +407,7 @@ export function lateCastling(input: MotifsInput, contextOf: (i: number) => MoveC
       const stillHome = new Chess(input.fens[i]).get(kingSquare);
       if (stillHome?.type !== "k" || stillHome.color !== owner) break; // castled or moved in time
       const c = contextOf(i);
-      if (!c || c.loss < cfg.minLossStrict) continue;
+      if (!c || !c.meets("mistake")) continue;
       const checked = [0, 2].some((k) => c.refutation[k]?.check);
       const mateAgainst = c.after?.score.kind === "mate" && (owner === "w" ? c.after.score.moves < 0 : c.after.score.moves > 0);
       if (!checked && !mateAgainst) continue;

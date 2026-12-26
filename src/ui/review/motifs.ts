@@ -55,9 +55,12 @@ export const MOTIF_INFO: Readonly<Partial<Record<MotifId, MotifInfo>>> = {
     moveText: (tag) => `A fork was available${tag.evidence.moveSan ? ` with ${tag.evidence.moveSan}` : ""}${squares(tag)}.`,
   },
   missed_capture: {
-    name: "Missed free captures",
-    meaning: "A piece could be won for nothing, and a different move was played.",
-    moveText: (tag) => `A free capture${tag.evidence.moveSan ? ` (${tag.evidence.moveSan})` : ""} was available.`,
+    name: "Missed captures that win material",
+    meaning: "A capture that wins material was available, and a different move was played.",
+    moveText: (tag) =>
+      tag.evidence.recapture
+        ? `A capture${tag.evidence.moveSan ? ` (${tag.evidence.moveSan})` : ""} that wins material was available.`
+        : `A free capture${tag.evidence.moveSan ? ` (${tag.evidence.moveSan})` : ""} was available.`,
   },
   late_castling: {
     name: "Late castling",

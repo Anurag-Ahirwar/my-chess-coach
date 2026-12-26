@@ -39,6 +39,8 @@ export interface MotifFact {
   squares?: string[];
   /** A short fact in plain words. */
   note?: string;
+  /** missed_capture: the engine's line shows the opponent taking back, so the capture wins material but is not free. */
+  recapture?: boolean;
   confidence: "high" | "medium";
 }
 

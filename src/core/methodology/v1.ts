@@ -54,8 +54,10 @@ export interface MethodologyConfig {
   readonly motifs: {
     /** The cost rule: no tag unless the move lost at least this much Win%. */
     readonly minLoss: number;
-    /** The stricter cost gate (Mistake or worse) of ignored_threat, late_castling and time_trouble. */
+    /** The stricter cost gate (Mistake or worse) of ignored_threat, late_castling, opening_deviation and time_trouble (1.3.0: and allowed_mate beyond allowedMateMaxMoves). */
     readonly minLossStrict: number;
+    /** allowed_mate (1.3.0): a mate in at most this many moves is always tagged; a longer one only if the move lost minLossStrict. */
+    readonly allowedMateMaxMoves: number;
     /** A piece counts as threatened or hanging when the opponent's SEE on it is at least this. */
     readonly minSee: number;
     /** The material swing, in points, that a line must show to confirm a capture, loss or fork. */
@@ -87,7 +89,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 export const METHODOLOGY_V1: MethodologyConfig = deepFreeze({
-  version: "1.2.0",
+  version: "1.3.0",
   accuracyMode: "default",
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
   mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },
@@ -99,6 +101,7 @@ export const METHODOLOGY_V1: MethodologyConfig = deepFreeze({
   motifs: {
     minLoss: 5,
     minLossStrict: 10,
+    allowedMateMaxMoves: 3,
     minSee: 2,
     minSwing: 2,
     missedCaptureWindow: 6,

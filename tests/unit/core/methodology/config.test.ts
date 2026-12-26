@@ -5,8 +5,8 @@ import { LICHESS_ACCURACY_V1, METHODOLOGY_V1, configHash, withConfig } from "@/c
 const doc = readFileSync(new URL("../../../../docs/CHESS_ANALYSIS_METHODOLOGY.md", import.meta.url), "utf8");
 
 describe("methodology config (testing §6.4: the document matches the code)", () => {
-  it("is version 1.2.0, frozen, and its version is in the changelog", () => {
-    expect(METHODOLOGY_V1.version).toBe("1.2.0");
+  it("is version 1.3.0, frozen, and its version is in the changelog", () => {
+    expect(METHODOLOGY_V1.version).toBe("1.3.0");
     expect(Object.isFrozen(METHODOLOGY_V1.motifs)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1.bands)).toBe(true);
@@ -41,7 +41,7 @@ describe("methodology config (testing §6.4: the document matches the code)", ()
     );
     const mo = m.motifs;
     expect(doc).toContain(
-      `motifs: { minLoss: ${mo.minLoss}, minLossStrict: ${mo.minLossStrict}, minSee: ${mo.minSee}, minSwing: ${mo.minSwing}, missedCaptureWindow: ${mo.missedCaptureWindow}, refutationWindow: ${mo.refutationWindow}, forkWindow: ${mo.forkWindow}, lateCastlingAfterMove: ${mo.lateCastlingAfterMove}, lateCastlingWindowPlies: ${mo.lateCastlingWindowPlies}, timeTroubleShare: ${mo.timeTroubleShare}, timeTroubleSeconds: ${mo.timeTroubleSeconds} }`,
+      `motifs: { minLoss: ${mo.minLoss}, minLossStrict: ${mo.minLossStrict}, allowedMateMaxMoves: ${mo.allowedMateMaxMoves}, minSee: ${mo.minSee}, minSwing: ${mo.minSwing}, missedCaptureWindow: ${mo.missedCaptureWindow}, refutationWindow: ${mo.refutationWindow}, forkWindow: ${mo.forkWindow}, lateCastlingAfterMove: ${mo.lateCastlingAfterMove}, lateCastlingWindowPlies: ${mo.lateCastlingWindowPlies}, timeTroubleShare: ${mo.timeTroubleShare}, timeTroubleSeconds: ${mo.timeTroubleSeconds} }`,
     );
     expect(doc).toContain(`openings: { source: "${m.openings.source}", commit: "${m.openings.commit}" }`);
     expect(doc).toContain(m.openings.commit); // also quoted in §5.8

@@ -249,6 +249,7 @@ export interface MotifTag {
     line?: San[];              // the confirming engine line, replayed with chess.js
     lineStart?: "before" | "after"; // where `line` starts: the position before the played move (missed_* tags) or after it (the others)
     pvPly?: number;            // 1-based ply in that line where the cost shows
+    recapture?: boolean;       // missed_capture (1.3.0): the engine's line has the opponent taking back, so the capture wins material but is not free
     mateIn?: number;           // allowed_mate / missed_mate: the mate distance
     opening?: { eco: string; name: string }; // opening_deviation: the deepest named position before the move
     bookMoves?: San[];         // opening_deviation: the book moves at that position (legal moves whose result is in the index)
