@@ -75,14 +75,21 @@ describe("every detector needs the move's label, not only the raw Win% drop (the
   });
 });
 
-describe("allowed_mate: only a mate in 3 or fewer, or a move that lost at least 10% (decision of 2026-12-27)", () => {
+describe("allowed_mate: only a mate in 1, or a move that lost at least 10% (decisions of 2026-12-27, tightened by the second review)", () => {
   const mateIn = (moves: number, winLoss: number): MotifCase => ({ ...foolsMate, afterScore: { kind: "mate", moves: -moves }, winLoss });
 
-  it("a mate in 3 is tagged even when it cost little; a mate in 4 is not", () => {
+  it("walking into a mate in 1 is tagged even when it cost little; a mate in 2 or more is not", () => {
     expect(idsOf(mateIn(1, 3))).toEqual(["allowed_mate"]);
-    expect(idsOf(mateIn(3, 3))).toEqual(["allowed_mate"]);
+    expect(idsOf(mateIn(2, 3))).toEqual([]);
+    expect(idsOf(mateIn(3, 3))).toEqual([]);
     expect(idsOf(mateIn(4, 3))).toEqual([]);
     expect(idsOf(mateIn(10, 3))).toEqual([]);
+  });
+  it("a mate in 2 or 3 is tagged once the move lost 10%: 9.99 no, 10 yes", () => {
+    expect(idsOf(mateIn(2, 9.99))).toEqual([]);
+    expect(idsOf(mateIn(2, 10))).toEqual(["allowed_mate"]);
+    expect(idsOf(mateIn(3, 9.99))).toEqual([]);
+    expect(idsOf(mateIn(3, 10))).toEqual(["allowed_mate"]);
   });
   it("a deep mate is tagged once the move lost 10%: 9.99 no, 10 yes", () => {
     expect(idsOf(mateIn(4, 9.99))).toEqual([]);
@@ -92,11 +99,12 @@ describe("allowed_mate: only a mate in 3 or fewer, or a move that lost at least 
   it("works for Black as well", () => {
     const black: MotifCase = { moves: fromSan("e4 e5 Bc4 Nc6 Qh5 Nf6"), test: 5, refutation: ["h5f7"], afterScore: { kind: "mate", moves: 6 }, reasons: ["mate:allowed", "band:mistake"], label: "mistake", winLoss: 4 };
     expect(idsOf(black)).toEqual([]);
-    expect(idsOf({ ...black, afterScore: { kind: "mate", moves: 3 } })).toEqual(["allowed_mate"]);
+    expect(idsOf({ ...black, afterScore: { kind: "mate", moves: 3 } })).toEqual([]);
+    expect(idsOf({ ...black, afterScore: { kind: "mate", moves: 1 } })).toEqual(["allowed_mate"]);
     expect(idsOf({ ...black, winLoss: 10 })).toEqual(["allowed_mate"]);
   });
   it("the thresholds are in the config", () => {
-    expect(METHODOLOGY_V1.motifs.allowedMateMaxMoves).toBe(3);
+    expect(METHODOLOGY_V1.motifs.allowedMateMaxMoves).toBe(1);
     expect(METHODOLOGY_V1.motifs.minLossStrict).toBe(10);
   });
   it("missed_mate is unchanged: any mate distance still counts", () => {
@@ -158,8 +166,8 @@ describe("opening_deviation: from 10% (decision of 2026-12-27)", () => {
 });
 
 describe("failed detectors are hidden from every display (decision of 2026-12-27), and stay computed", () => {
-  it("hides late_castling (3 of 6) and, until the owner approves a fresh sample, the three whose rules changed", () => {
-    expect(HIDDEN_MOTIFS).toEqual(["late_castling", "allowed_mate", "missed_capture", "opening_deviation"]);
+  it("hides late_castling (3 of 6) and, until the owner approves a fresh sample, allowed_mate (6 of 10 on the re-sample); missed_capture and opening_deviation passed 10 of 10 and are shown", () => {
+    expect(HIDDEN_MOTIFS).toEqual(["late_castling", "allowed_mate"]);
   });
   it("is still detected, so showing it again needs no re-derivation", () => {
     expect(idsOf(lateCastling)).toContain("late_castling");

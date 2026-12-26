@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Methodology **v1.3.0** (1.0.0 and 1.1.0 implemented in Phase 3; 1.2.0 in Phase 4 Stage 3 adds motif tags and changes no label; 1.3.0 tightens the motif detectors after the owner's precision review and changes no label) |
+| Status | Methodology **v1.4.0** (1.4.0 tightens `allowed_mate` again after the owner's re-sample; 1.0.0 and 1.1.0 implemented in Phase 3; 1.2.0 in Phase 4 Stage 3 adds motif tags and changes no label; 1.3.0 tightens the motif detectors after the owner's precision review and changes no label) |
 | Date | 2026-11-03, revised 2026-11-13 |
 | Principle | Every number shown to the user is produced by the rules in this document, from Stockfish output. Nothing is estimated by an LLM. |
 
@@ -319,7 +319,7 @@ export const LICHESS_ACCURACY_V1 = {
 } as const;
 
 export const METHODOLOGY_V1 = {
-  version: "1.3.0",
+  version: "1.4.0",
   accuracyMode: "default",                // "default" | "lichessCompat"; the app always uses "default"
   bands: { bestTolerance: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
   mate: { decidedAtCp: 1000, mistakeBeyondCp: 700 },      // mirrored per rule, see §5.4
@@ -328,7 +328,7 @@ export const METHODOLOGY_V1 = {
   brilliant: { minSacrifice: 2, minPersistPlies: 4, minWa: 50, maxWb: 90, bestWithin: 1.0, enabled: true }, // experimental flag
   material: { p: 1, n: 3, b: 3, r: 5, q: 9 },                       // §5.11
   phases: { minMovesForPhaseAccuracy: 6, openingMaxPieces: 10, backRankSparse: 4, bookGuardMoves: 12, endgameMaxPieces: 6 },
-  motifs: { minLoss: 5, minLossStrict: 10, allowedMateMaxMoves: 3, minSee: 2, minSwing: 2, missedCaptureWindow: 6, refutationWindow: 4, forkWindow: 4, lateCastlingAfterMove: 12, lateCastlingWindowPlies: 6, timeTroubleShare: 0.1, timeTroubleSeconds: 20 }, // AI_COACH_DESIGN §4 (from 1.2.0)
+  motifs: { minLoss: 5, minLossStrict: 10, allowedMateMaxMoves: 1, minSee: 2, minSwing: 2, missedCaptureWindow: 6, refutationWindow: 4, forkWindow: 4, lateCastlingAfterMove: 12, lateCastlingWindowPlies: 6, timeTroubleShare: 0.1, timeTroubleSeconds: 20 }, // AI_COACH_DESIGN §4 (from 1.2.0)
   openings: { source: "lichess-org/chess-openings", commit: "3ba6b20d31b2e6125cb0e6a2e792f400717d9d39" },
 } as const;
 ```
@@ -520,6 +520,10 @@ All constants are in the config and tested on fixture games with known phase bou
   - §5.5: a decided Mate lost no longer counts for Miss.
   - Accuracy, ACPL, phase accuracy and every Lichess comparison are unchanged (labels never feed them). Regression snapshots: only 02-blitz labels change, 36...Qf3 and 37. Qd2 from Inaccuracy to Best; the other nine change only `methodologyVersion` and `configHash`.
   - Not changed (owner decisions, same date): the blunder threshold stays at 20 Win% (U2); Great and Brilliant stay hidden by default.
+- 1.4.0 (2026-12-27, Phase 4 item 13, the owner's re-sample of the three detectors changed in 1.3.0). Minor: one motif rule; no label rule change.
+  - `allowed_mate`: tagged only if the move walks into a **mate in 1** (`allowedMateMaxMoves` is now 1, was 3), or the move lost at least `minLossStrict` (10) Win%. The "mate in 3 or fewer" condition of 1.3.0 is dropped. The re-sample was 6 of 10 right; the 4 wrong tags were already-lost positions where a mate in 2 or 3 changed only 2 to 3 Win%. Over both samples (20 tags) the new rule keeps every tag the owner marked Right and drops every one marked Wrong.
+  - Owner's re-sample of the others: `missed_capture` 10 of 10 and `opening_deviation` 10 of 10, so both are **shown again** (removed from `HIDDEN_MOTIFS`; display-only, no version change needed for that). `allowed_mate` stays hidden, with `late_castling`, until the owner approves a fresh sample under this rule.
+  - Labels, accuracy, ACPL, phase accuracy and every Lichess comparison do not change. The regression snapshots change only in `motifs`, `methodologyVersion` and `configHash`.
 - 1.3.0 (2026-12-27, Phase 4 item 13, the owner's precision review of 10 tags per detector). Minor: motif rules only; no label rule change.
   - Every motif detector now needs the move's **label** as well as the raw Win% drop: an Inaccuracy or worse (`bad_capture`, `hanging_piece`, `fork`, `missed_fork`, `missed_capture`; a Miss counts) or a Mistake or worse (`ignored_threat`, `late_castling`, `opening_deviation`, `time_trouble`, and the two mate detectors, whose mate rules already set a Mistake or Blunder minimum), and the move must not be the engine's top move (reason `engine:best`, or the move the stored line before it starts with). Before, a move that was the engine's best but showed a ≥ 10% drop between two separate searches was tagged `time_trouble` (game G49).
   - `allowed_mate`: tagged only if the mate is in `allowedMateMaxMoves` (3) moves or fewer, or the move lost at least `minLossStrict` (10) Win%. Precision was 5 of 10; all five wrong tags were already-lost positions with a deep mate that cost 2 to 7%.

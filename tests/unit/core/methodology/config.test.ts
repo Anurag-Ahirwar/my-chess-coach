@@ -5,8 +5,8 @@ import { LICHESS_ACCURACY_V1, METHODOLOGY_V1, configHash, withConfig } from "@/c
 const doc = readFileSync(new URL("../../../../docs/CHESS_ANALYSIS_METHODOLOGY.md", import.meta.url), "utf8");
 
 describe("methodology config (testing §6.4: the document matches the code)", () => {
-  it("is version 1.3.0, frozen, and its version is in the changelog", () => {
-    expect(METHODOLOGY_V1.version).toBe("1.3.0");
+  it("is version 1.4.0, frozen, and its version is in the changelog", () => {
+    expect(METHODOLOGY_V1.version).toBe("1.4.0");
     expect(Object.isFrozen(METHODOLOGY_V1.motifs)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1)).toBe(true);
     expect(Object.isFrozen(METHODOLOGY_V1.bands)).toBe(true);
