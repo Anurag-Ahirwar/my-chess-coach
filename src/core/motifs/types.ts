@@ -47,6 +47,8 @@ export interface MotifEvidence {
   /** time_trouble: the clock before the move, and its share of the initial time. */
   secondsLeft?: number;
   clockShare?: number;
+  /** missed_capture (1.3.0): the engine's line shows the opponent taking back, so the capture wins material but is not free. */
+  recapture?: boolean;
   /** A short fact in plain words, never a judgement. */
   note?: string;
 }

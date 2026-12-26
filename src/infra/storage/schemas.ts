@@ -139,6 +139,7 @@ const MotifTagSchema = z.object({
     bookMoves: z.array(z.string()).optional(),
     secondsLeft: z.number().optional(),
     clockShare: z.number().optional(),
+    recapture: z.boolean().optional(),
     note: z.string().optional(),
   }),
 });

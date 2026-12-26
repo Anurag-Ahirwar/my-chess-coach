@@ -17,6 +17,7 @@ import { importChessComGame, isAnalysable } from "@/app/importService";
 import { numberedLine } from "@/ui/review/presentation";
 import { motifName, motifText } from "@/ui/review/motifs";
 import { PRESETS, type RawAnalysis } from "@/core/engine/analysis";
+import { HIDDEN_MOTIFS } from "@/core/motifs";
 import { resolveUserColor } from "@/core/game/record";
 import { METHODOLOGY_V1 } from "@/core/methodology/v1";
 import { TACTICAL_MOTIFS, CONTEXT_MOTIFS, type MotifId } from "@/core/motifs";
@@ -32,6 +33,19 @@ const OUT = join(ROOT, "local", "validation");
 const USER_FILE = join(ROOT, "local", "chesscom-user.txt");
 const COUNT = 50;
 const SAMPLE = 10;
+// Re-runs after a methodology change (1.3.0): VALIDATE_SAMPLE=allowed_mate,missed_capture,opening_deviation draws a
+// new sample for those detectors only; VALIDATE_SEED changes the draw; the games stay the ones already analysed
+// (cached in local/validation/quick) unless VALIDATE_FRESH=1 asks for the newest games.
+const ONLY = new Set((process.env["VALIDATE_SAMPLE"] ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+const SEED = Number(process.env["VALIDATE_SEED"] ?? 20261227);
+const PIN = process.env["VALIDATE_FRESH"] === undefined;
+const PREMARKED = join(OUT, "patterns-premarked.md");
+/** The section titles of the first review's file (the names the app used in 1.2.0), by detector. */
+const FIRST_REVIEW_TITLE: Partial<Record<MotifId, string>> = {
+  allowed_mate: "Allowing a forced checkmate",
+  missed_capture: "Missed free captures",
+  opening_deviation: "Leaving the opening book early",
+};
 
 const ASKED = process.env["npm_lifecycle_event"] === "validate:patterns" || process.env["VALIDATE_PATTERNS"] !== undefined;
 const user = process.env["LIVE_CHESSCOM_USER"]?.trim() || (existsSync(USER_FILE) ? readFileSync(USER_FILE, "utf8").trim() : "");
@@ -87,6 +101,7 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
     const urls = new Map<string, string>();
     const standardReviews = new Map<string, GameReview>();
     let skipped = 0;
+    let notPinned = 0;
     for (const source of sources) {
       if (stats.length >= COUNT) break;
       const game = await importChessComGame(source);
@@ -97,6 +112,11 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
       }
       urls.set(game.id, source.url);
       const file = join(OUT, "quick", `${game.id.replace(/[^a-z0-9-]/gi, "_")}.quick.json`);
+      // Pinned to the games analysed before: a game played since then has no cached analysis and is not counted.
+      if (PIN && !existsSync(file)) {
+        notPinned++;
+        continue;
+      }
       let raw: RawAnalysis;
       if (existsSync(file)) raw = JSON.parse(readFileSync(file, "utf8")) as RawAnalysis;
       else {
@@ -142,7 +162,7 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
       }
     }
 
-    const report = buildPatternReport(stats, { config: METHODOLOGY_V1, generatedAt: Date.now() });
+    const report = buildPatternReport(stats, { config: METHODOLOGY_V1, generatedAt: Date.now(), hidden: HIDDEN_MOTIFS });
     const practice = buildPractice(report.claims, stats);
 
     // Every tag, for both players.
@@ -159,7 +179,8 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
     push(`# Patterns validation: your ${stats.length} latest games`, "");
     push(`Methodology ${METHODOLOGY_V1.version}, Quick preset (150k nodes), Stockfish 19.0.1 lite (single-threaded, Node). Generated ${new Date().toISOString()}.`);
     push("Kept local: this file, the games and the raw analyses are in local/ (gitignored) and never committed.", "");
-    push(`Games counted: ${report.gamesAnalysed}. Left out: ${skipped} (not yours by username, or fewer than 5 of your moves).`, "");
+    push(`Games counted: ${report.gamesAnalysed}. Left out: ${skipped} (not yours by username, or fewer than 5 of your moves).${PIN ? ` Games played since the first analysis are not counted, so the games are the same as in the first review (${notPinned} newer or older games skipped).` : ""}`, "");
+    push(`Hidden detectors (not in the ranking below): ${HIDDEN_MOTIFS.join(", ") || "none"}.`, "");
 
     push("## 1. Ranked patterns (what the Patterns page would show)", "");
     if (report.claims.length === 0) push(report.moreGamesNeeded !== undefined ? `Fewer than 10 games: ${report.moreGamesNeeded} more needed.` : `No repeated pattern found in these ${report.gamesAnalysed} games.`);
@@ -181,28 +202,58 @@ describe.runIf(ASKED && user !== "")("patterns validation: the latest 50 games",
     }
     push("", `Detectors with no tag at all in these games: ${detectors.filter((id) => !all.some((t) => t.id === id)).join(", ") || "none"}.`, "");
 
-    push("## 3. Precision sample (for you to mark)", "", `For each detector, ${SAMPLE} tags chosen at random (fixed seed) from ALL tags, yours and your opponents', since the detectors are the same for both. Open the game on Chess.com or in the app (Review, go to the move), look at the position before the move, and mark **Right** if the tag describes a real mistake of that kind, **Wrong** if not. The rule: at least 8 of 10 right, else the detector is hidden. With fewer than 10 tags all of them are listed.`, "");
-    const random = mulberry32(20261226);
+    push("## 3. Precision sample (for you to mark)", "");
+    push(
+      ONLY.size > 0
+        ? `A NEW sample of up to ${SAMPLE} tags for ${[...ONLY].join(", ")} only (methodology ${METHODOLOGY_V1.version}); the other detectors keep the verdict of the first review. Tags you already judged in the first sample are used last, and are marked with what you said then.`
+        : `For each detector, ${SAMPLE} tags chosen at random (fixed seed) from ALL tags, yours and your opponents', since the detectors are the same for both.`,
+      "Open the game on Chess.com or in the app (Review, go to the move), look at the position before the move, and mark **Right** if the tag describes a real mistake of that kind, **Wrong** if not. The rule: at least 8 of 10 right, else the detector is hidden. With fewer than 10 tags all of them are listed.",
+      "",
+    );
+    // What the owner already judged in the first review, by game number and move, from the pre-marked file.
+    const judged = new Map<string, string>();
+    if (ONLY.size > 0 && existsSync(PREMARKED)) {
+      let section = "";
+      for (const row of readFileSync(PREMARKED, "utf8").split("\n")) {
+        const heading = /^### (.+)$/.exec(row);
+        if (heading) section = heading[1]!.trim();
+        const cells = row.split("|").map((c) => c.trim());
+        const game = /^\[(G\d+)\]/.exec(cells[2] ?? "");
+        const mark = /\*\*(Right|Wrong)\*\*/.exec(cells[7] ?? "");
+        if (section && game && mark && cells[3]) judged.set(`${section}|${game[1]}|${cells[3]}`, mark[1]!);
+      }
+    }
+    const random = mulberry32(SEED);
     for (const id of detectors) {
       const pool = all.filter((t) => t.id === id);
       push(`### ${id} — ${motifName(id)} (${pool.length} tags)`, "");
+      if (ONLY.size > 0 && !ONLY.has(id)) {
+        push("Not sampled again: this detector's rule did not change, or it was judged in the first review.", "");
+        continue;
+      }
       if (pool.length === 0) {
         push("No tags in these games, so there is nothing to mark. (Recall can't be judged from this; see section 5.)", "");
         continue;
       }
-      const sample = [...pool];
-      for (let i = sample.length - 1; i > 0; i--) {
+      const seen = (t: Found) => judged.get(`${FIRST_REVIEW_TITLE[id] ?? motifName(id)}|G${t.gameNumber}|${moveNo(t.ply)} ${t.game.review.moves[t.ply - 1]!.san}`);
+      const shuffled = [...pool];
+      for (let i = shuffled.length - 1; i > 0; i--) {
         const j = Math.floor(random() * (i + 1));
-        [sample[i], sample[j]] = [sample[j]!, sample[i]!];
+        [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
       }
+      // Unseen tags first, so the sample is as fresh as the data allows.
+      const sample = [...shuffled.filter((t) => seen(t) === undefined), ...shuffled.filter((t) => seen(t) !== undefined)];
+      const fresh = sample.slice(0, SAMPLE).filter((t) => seen(t) === undefined).length;
+      if (ONLY.size > 0) push(`${pool.length} tags in all; ${Math.min(SAMPLE, sample.length)} listed, ${fresh} of them not judged before.`, "");
       push("| # | Game | Move | Whose | Played | Best | What the app says | Mark |", "|---|---|---|---|---|---|---|---|");
       sample.slice(0, SAMPLE).forEach((t, n) => {
         const move = t.game.review.moves[t.ply - 1]!;
         const tag = move.motifs.find((m) => m.id === id)!;
         const before = t.ply === 1 ? t.game.game.startFen : t.game.game.plies[t.ply - 2]!.fenAfter;
         const line = tag.evidence.line?.length ? ` Line: ${numberedLine(tag.evidence.lineStart === "before" ? before : t.game.game.plies[t.ply - 1]!.fenAfter, tag.evidence.line)}.` : "";
+        const earlier = seen(t);
         push(
-          `| ${n + 1} | [G${t.gameNumber}](${t.url}) | ${moveNo(t.ply)} ${move.san} | ${t.owner ? "you" : "opponent"} | ${move.san} | ${move.bestMove?.san ?? "?"} | ${motifText(tag)}${line} Win% lost ${(move.winLoss ?? 0).toFixed(0)}. | ☐ Right ☐ Wrong |`,
+          `| ${n + 1} | [G${t.gameNumber}](${t.url}) | ${moveNo(t.ply)} ${move.san} | ${t.owner ? "you" : "opponent"} | ${move.san} | ${move.bestMove?.san ?? "?"} | ${motifText(tag)}${line} Win% lost ${(move.winLoss ?? 0).toFixed(0)}. | ☐ Right ☐ Wrong${earlier ? ` (first review: ${earlier})` : ""} |`,
         );
       });
       push("");

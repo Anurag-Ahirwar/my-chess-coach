@@ -1,4 +1,5 @@
 import type { GameRecord } from "@/core/game/types";
+import { visibleMotifs } from "@/core/motifs";
 import type { GameReview } from "@/core/review";
 import { formatScore } from "@/ui/format";
 import { displayLabel, formatWin, numberedLine, reasonTexts } from "@/ui/review/presentation";
@@ -105,9 +106,9 @@ export function MovePanel({ game, review, ply, showExperimental }: { game: GameR
           </>
         )}
       </dl>
-      {move.motifs.length > 0 && (
+      {visibleMotifs(move.motifs).length > 0 && (
         <ul className="flex flex-col gap-1" aria-label="Patterns on this move" data-testid="move-motifs">
-          {move.motifs.map((tag) => (
+          {visibleMotifs(move.motifs).map((tag) => (
             <li key={tag.id} className="rounded-md border border-border bg-surface-2 px-2 py-1">
               <span className="font-medium">{MOTIF_INFO[tag.id]?.name ?? tag.id}</span>
               <span className="text-muted"> — {motifText(tag)}</span>

@@ -1,16 +1,15 @@
 import { resolveUserColor } from "@/core/game/record";
 import { METHODOLOGY_V1 } from "@/core/methodology/v1";
+import { HIDDEN_MOTIFS } from "@/core/motifs";
 import type { MotifId } from "@/core/motifs";
 import { buildPatternReport, buildPractice, type PatternReport, type PracticePlan, type StatsGame } from "@/core/stats";
 import type { Repositories } from "@/infra/storage/repositories";
 import { strongestComplete } from "../batch/batchRunner";
 import { loadReview, type ReviewDeriver } from "../review/reviewService";
 
-/**
- * Detectors the owner's precision review hid in the UI (roadmap Phase 4 Stage 6). Display only: the tags are
- * still derived and stored, so un-hiding needs no re-derivation. Empty until the owner has reviewed the samples.
- */
-export const HIDDEN_MOTIFS: readonly MotifId[] = [];
+// The detectors the owner's precision review hid (roadmap Phase 4 item 13) live in core/motifs/hidden.ts, so the
+// Patterns page, the move panel and the coach all leave them out. Re-exported here for the callers of the service.
+export { HIDDEN_MOTIFS };
 
 export interface LoadedStats {
   games: StatsGame[];

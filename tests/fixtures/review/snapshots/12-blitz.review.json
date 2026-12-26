@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:b334e459669a734f5b005dc2ffcbeace",
  "rawAnalysisId": "pgn:b334e459669a734f5b005dc2ffcbeace|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.2.0",
- "configHash": "46def3601f54b9e2",
+ "methodologyVersion": "1.3.0",
+ "configHash": "19b7d5059d02c2d3",
  "accuracyMode": "default",
  "moves": [
   {

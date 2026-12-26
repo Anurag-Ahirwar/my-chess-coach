@@ -2,6 +2,7 @@ import { MoveContext, TACTICAL_DETECTORS, lateCastling, openingDeviation, timeTr
 import { ALL_MOTIF_IDS, type MotifTag } from "./types";
 
 export { ALL_MOTIF_IDS, CONTEXT_MOTIFS, LATER_MOTIFS, TACTICAL_MOTIFS } from "./types";
+export { HIDDEN_MOTIFS, visibleMotifs } from "./hidden";
 export type { ContextMotifId, MotifEvidence, MotifId, MotifTag, TacticalMotifId } from "./types";
 export type { MotifMove, MotifsInput } from "./detectors";
 

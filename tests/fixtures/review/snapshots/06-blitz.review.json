@@ -1,8 +1,8 @@
 {
  "gameId": "pgn:95b05216035a025f7bd42d0549002d8e",
  "rawAnalysisId": "pgn:95b05216035a025f7bd42d0549002d8e|stockfish-19.0.1-lite-single|0491c897b49e09c6",
- "methodologyVersion": "1.2.0",
- "configHash": "46def3601f54b9e2",
+ "methodologyVersion": "1.3.0",
+ "configHash": "19b7d5059d02c2d3",
  "accuracyMode": "default",
  "moves": [
   {
@@ -5273,32 +5273,7 @@
    ],
    "countsTowardAccuracy": true,
    "phase": "endgame",
-   "motifs": [
-    {
-     "id": "allowed_mate",
-     "side": "w",
-     "confidence": "high",
-     "evidence": {
-      "mateIn": 7,
-      "line": [
-       "Bd1+",
-       "Kf4",
-       "Ra4+",
-       "Nb4",
-       "Rxb4+",
-       "Be4",
-       "Rxe4+",
-       "Kg5",
-       "h6+",
-       "Kh4",
-       "Nf2+",
-       "g4",
-       "Rxg4#"
-      ],
-      "lineStart": "after"
-     }
-    }
-   ],
+   "motifs": [],
    "graded": true,
    "scoreBefore": {
     "kind": "cp",

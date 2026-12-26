@@ -4,7 +4,7 @@ import { materialOf, pieceCounts } from "../chess/material";
 import { formatScore } from "../eval/format";
 import type { GameRecord } from "../game/types";
 import { resolveUserColor } from "../game/record";
-import type { MotifTag } from "../motifs";
+import { visibleMotifs, type MotifTag } from "../motifs";
 import type { GameReview, MoveAnalysis } from "../review";
 import { buildCatalogue, type MoveLine } from "./catalogue";
 import { selectKeyMoments } from "./keyMoments";
@@ -41,7 +41,7 @@ function gameFacts(game: GameRecord, review: GameReview, ply: number, options: F
 
 /** Motif tags as facts: the move a tag points at is replaced by its catalogue id when it is in the catalogue. */
 export function motifFacts(tags: readonly MotifTag[], line: MoveLine): MotifFact[] {
-  return tags.map((tag) => {
+  return visibleMotifs(tags).map((tag) => {
     const named = tag.evidence.moveSan;
     // The catalogue knows the played move, the best line and the engine's reply; the first match of the same text wins.
     const entry = named ? (line.entries.find((e) => e.san === named && e.role !== "played") ?? line.entries.find((e) => e.san === named)) : undefined;
@@ -51,6 +51,7 @@ export function motifFacts(tags: readonly MotifTag[], line: MoveLine): MotifFact
       ...(entry ? { moveId: entry.id } : {}),
       ...(tag.evidence.squares?.length ? { squares: tag.evidence.squares } : {}),
       ...(tag.evidence.note ? { note: tag.evidence.note } : {}),
+      ...(tag.evidence.recapture ? { recapture: true } : {}),
       confidence: tag.confidence,
     };
   });

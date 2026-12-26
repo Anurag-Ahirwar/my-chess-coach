@@ -32,7 +32,7 @@ const MOTIF_LESSON: Record<string, string> = {
   hanging_piece: "Before moving, check that every piece of yours is protected or safe from capture.",
   fork: "Before moving, look at the squares your opponent's knight and pawns can jump to: can they attack two things at once?",
   missed_fork: "Look for a move that attacks two pieces at once; the opponent can only save one.",
-  missed_capture: "Check whether the opponent has left a piece unprotected before making a quiet move.",
+  missed_capture: "Before a quiet move, check whether you can win material by capturing.",
   late_castling: "Castle early to keep your king safe and bring your rook into play.",
   opening_deviation: "In the opening, follow known theory for as long as you know it and look up where you left it.",
   time_trouble: "Keep an eye on the clock: a quick safe move beats a long think that leaves you short of time.",
@@ -59,7 +59,9 @@ function motifSentence(motif: MotifFact, facts: MoveFacts["moveCatalog"]): strin
     case "missed_fork":
       return `You could have attacked two pieces at once${withMove ? ` with ${withMove}` : ""}${squares.length ? `, hitting ${squares.join(" and ")}` : ""} (a fork).`;
     case "missed_capture":
-      return `A piece could have been won for nothing${withMove ? ` with ${withMove}` : ""}.`;
+      return motif.recapture
+        ? `A capture${withMove ? ` (${withMove})` : ""} could have won material, even after your opponent takes back.`
+        : `A piece could have been won for nothing${withMove ? ` with ${withMove}` : ""}.`;
     case "late_castling":
       return "Your king was still in the centre well after the opening and you had not castled.";
     case "opening_deviation":
@@ -151,7 +153,7 @@ function motifSentenceForMoment(motif: MotifFact, moment: MomentFacts): string |
     case "missed_fork":
       return "It missed a chance to attack two pieces at once.";
     case "missed_capture":
-      return "It missed a free capture.";
+      return motif.recapture ? "It missed a capture that wins material." : "It missed a free capture.";
     case "bad_capture":
       return "It was a capture that lost material.";
     case "ignored_threat":
